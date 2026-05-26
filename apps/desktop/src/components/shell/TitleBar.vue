@@ -32,6 +32,7 @@ const statusText = computed(() => {
     if (s === 'running' || s === 'pending') return taskPolling.value ? '执行中' : '任务'
     if (s === 'completed') return '已完成'
     if (s === 'failed') return '失败'
+    if (s === 'cancelled') return '已中断'
   }
   return thinkingEnabled.value ? '思考' : '在线'
 })
@@ -43,6 +44,7 @@ const statusTitle = computed(() => {
     if (s === 'running' || s === 'pending') return '任务执行中'
     if (s === 'completed') return '任务已完成'
     if (s === 'failed') return '任务失败'
+    if (s === 'cancelled') return '任务已中断'
     return '任务'
   }
   return thinkingEnabled.value ? '深度思考已开启' : '在线'

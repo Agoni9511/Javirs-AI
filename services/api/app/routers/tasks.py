@@ -35,3 +35,29 @@ def get_task(task_id: str) -> dict:
     if not task:
         raise HTTPException(404, "任务不存在")
     return task.to_api()
+
+
+class CancelTaskResponse(BaseModel):
+    taskId: str
+    status: str
+    cancelled: bool
+
+
+@router.post("/tasks/{task_id}/cancel", response_model=CancelTaskResponse)
+def cancel_task(task_id: str) -> CancelTaskResponse:
+    task = task_store.get(task_id)
+    if not task:
+        raise HTTPException(404, "任务不存在")
+    ok = task_store.request_cancel(task_id)
+    if not ok:
+        raise HTTPException(
+            409,
+            f"任务当前状态为 {task.status}，无法中断",
+        )
+    updated = task_store.get(task_id)
+    assert updated is not None
+    return CancelTaskResponse(
+        taskId=task_id,
+        status=updated.status,
+        cancelled=True,
+    )

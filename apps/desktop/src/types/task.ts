@@ -1,5 +1,5 @@
 export type TaskStepStatus = 'pending' | 'running' | 'done' | 'error'
-export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed'
+export type TaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
 
 export interface TaskStep {
   id: string

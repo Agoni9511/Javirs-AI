@@ -171,7 +171,11 @@ export { MAX_CHAT_IMAGES }
 
 export async function postChatMessage(
   message: string,
-  options?: { thinkingEnabled?: boolean; images?: string[] },
+  options?: {
+    thinkingEnabled?: boolean
+    images?: string[]
+    signal?: AbortSignal
+  },
 ): Promise<ChatResult> {
   const body: Record<string, unknown> = { message }
   if (options?.images?.length) {
@@ -184,6 +188,7 @@ export async function postChatMessage(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    signal: options?.signal,
   })
 
   if (!res.ok) {
@@ -218,6 +223,17 @@ export async function fetchTask(taskId: string) {
   const res = await fetch(`${apiBaseUrl}/api/tasks/${taskId}`)
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return (await res.json()) as import('@/types/task').TaskRecord
+}
+
+export async function cancelTask(taskId: string) {
+  const res = await fetch(`${apiBaseUrl}/api/tasks/${taskId}/cancel`, {
+    method: 'POST',
+  })
+  if (!res.ok) {
+    const raw = await res.text()
+    throw new Error(parseErrorDetail(raw, res.status))
+  }
+  return (await res.json()) as { taskId: string; status: string; cancelled: boolean }
 }
 
 /** @deprecated 旧客户端整段 history；新代码请用 postChatMessage */

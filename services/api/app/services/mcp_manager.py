@@ -76,10 +76,17 @@ def _parse_tool_result(result: Any) -> ToolCallOutcome:
             parts.append(str(block["text"]))
 
     text = "\n".join(parts) if parts else ""
-    if image_urls and not text.strip():
-        text = "（已截取屏幕，图片将显示在对话中）"
-    elif image_urls:
-        text = f"{text}\n（已向用户附带 {len(image_urls)} 张图片）"
+    if image_urls:
+        url_block = "\n".join(f"imageUrl: {u}" for u in image_urls)
+        hint = (
+            "【截图已保存；需要读界面文字时请调用 builtin__DescribeImage，"
+            "参数 imageUrl 填下面任一 URL，勿空参】\n"
+            f"{url_block}"
+        )
+        if not text.strip():
+            text = hint
+        else:
+            text = f"{text}\n\n{hint}"
     return ToolCallOutcome(text=text, image_urls=image_urls)
 
 

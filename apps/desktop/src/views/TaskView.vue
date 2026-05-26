@@ -7,7 +7,12 @@ import { useTaskStore } from '@/stores/task'
 
 const app = useAppStore()
 const taskStore = useTaskStore()
-const { current, polling } = storeToRefs(taskStore)
+const { current, polling, interrupting } = storeToRefs(taskStore)
+
+const canInterrupt = computed(() => {
+  const s = current.value?.status
+  return s === 'pending' || s === 'running'
+})
 
 const statusLabel = computed(() => {
   const s = current.value?.status
@@ -15,8 +20,18 @@ const statusLabel = computed(() => {
   if (s === 'running') return '执行中'
   if (s === 'completed') return '已完成'
   if (s === 'failed') return '失败'
+  if (s === 'cancelled') return '已中断'
   return '—'
 })
+
+async function onInterrupt() {
+  if (!canInterrupt.value || interrupting.value) return
+  try {
+    await taskStore.interruptTask()
+  } catch {
+    /* 可在此加 toast */
+  }
+}
 
 const imageSrcs = computed(() =>
   (current.value?.images ?? []).map((path) =>
@@ -47,42 +62,58 @@ function goBack() {
         <h2 class="task-view__prompt">{{ current.prompt }}</h2>
       </header>
 
-      <ol class="task-timeline">
-        <li
-          v-for="step in current.steps"
-          :key="step.id"
-          class="task-step"
-          :data-status="step.status"
-        >
-          <span class="task-step__dot" aria-hidden="true" />
-          <div class="task-step__body">
-            <p class="task-step__label">{{ step.label }}</p>
-            <p v-if="step.detail" class="task-step__detail">{{ step.detail }}</p>
-          </div>
-        </li>
-      </ol>
-
-      <section v-if="current.error" class="task-view__error">
-        {{ current.error }}
-      </section>
-
-      <section v-if="current.reply && current.status === 'completed'" class="task-view__result">
-        <h3 class="task-view__result-title">结果</h3>
-        <p class="task-view__result-text">{{ current.reply }}</p>
-        <div v-if="imageSrcs.length" class="task-view__images">
-          <a
-            v-for="(src, i) in imageSrcs"
-            :key="i"
-            :href="src"
-            target="_blank"
-            rel="noopener noreferrer"
+      <div class="task-view__scroll">
+        <ol class="task-timeline">
+          <li
+            v-for="step in current.steps"
+            :key="step.id"
+            class="task-step"
+            :data-status="step.status"
           >
-            <img :src="src" alt="截图" loading="lazy" />
-          </a>
-        </div>
-      </section>
+            <span class="task-step__dot" aria-hidden="true" />
+            <div class="task-step__body">
+              <p class="task-step__label">{{ step.label }}</p>
+              <p v-if="step.detail" class="task-step__detail">{{ step.detail }}</p>
+            </div>
+          </li>
+        </ol>
+
+        <section v-if="current.error" class="task-view__error">
+          {{ current.error }}
+        </section>
+
+        <section
+          v-if="current.reply && (current.status === 'completed' || current.status === 'cancelled')"
+          class="task-view__result"
+        >
+          <h3 class="task-view__result-title">
+            {{ current.status === 'cancelled' ? '中断说明' : '结果' }}
+          </h3>
+          <p class="task-view__result-text">{{ current.reply }}</p>
+          <div v-if="imageSrcs.length" class="task-view__images">
+            <a
+              v-for="(src, i) in imageSrcs"
+              :key="i"
+              :href="src"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <img :src="src" alt="截图" loading="lazy" />
+            </a>
+          </div>
+        </section>
+      </div>
 
       <footer class="task-view__footer">
+        <button
+          v-if="canInterrupt"
+          type="button"
+          class="task-view__interrupt"
+          :disabled="interrupting"
+          @click="onInterrupt"
+        >
+          {{ interrupting ? '正在中断…' : '中断任务' }}
+        </button>
         <button type="button" class="task-view__back" @click="goBack">
           返回对话
         </button>
@@ -135,6 +166,10 @@ function goBack() {
   color: #f87171;
 }
 
+.task-view__status[data-status='cancelled'] {
+  color: #fbbf24;
+}
+
 .task-view__pulse {
   width: 8px;
   height: 8px;
@@ -162,11 +197,48 @@ function goBack() {
   line-height: 1.5;
 }
 
-.task-timeline {
+/* 时间线 + 结果区统一滚动 */
+.task-view__scroll {
   flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
+  padding: 4px 6px 4px 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 147, 167, 0.38) transparent;
+}
+
+.task-view__scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.task-view__scroll::-webkit-scrollbar-track {
+  margin: 8px 0;
+  background: transparent;
+  border-radius: var(--radius-pill);
+}
+
+.task-view__scroll::-webkit-scrollbar-thumb {
+  background: rgba(139, 147, 167, 0.28);
+  border: 2px solid transparent;
+  border-radius: var(--radius-pill);
+  background-clip: padding-box;
+  transition: background 0.15s ease;
+}
+
+.task-view__scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(139, 147, 167, 0.48);
+  background-clip: padding-box;
+}
+
+.task-view__scroll::-webkit-scrollbar-thumb:active {
+  background: rgba(99, 179, 237, 0.55);
+  background-clip: padding-box;
+}
+
+.task-timeline {
   margin: 0;
-  padding: 16px 16px 16px 24px;
+  padding: 12px 12px 8px 24px;
   list-style: none;
 }
 
@@ -221,7 +293,7 @@ function goBack() {
 }
 
 .task-view__error {
-  margin: 0 16px 12px;
+  margin: 0 12px 12px 16px;
   padding: 12px;
   border-radius: var(--radius-sm);
   background: rgba(248, 113, 113, 0.1);
@@ -230,7 +302,7 @@ function goBack() {
 }
 
 .task-view__result {
-  margin: 0 16px 12px;
+  margin: 0 12px 16px 16px;
   padding: 14px 16px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
@@ -264,8 +336,30 @@ function goBack() {
 }
 
 .task-view__footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 12px 16px 16px;
   border-top: 1px solid var(--border);
+}
+
+.task-view__interrupt {
+  width: 100%;
+  padding: 10px 16px;
+  border: 1px solid #f87171;
+  border-radius: var(--radius-sm);
+  color: #fecaca;
+  background: rgba(248, 113, 113, 0.12);
+  font-weight: 600;
+}
+
+.task-view__interrupt:hover:not(:disabled) {
+  background: rgba(248, 113, 113, 0.22);
+}
+
+.task-view__interrupt:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .task-view__back {

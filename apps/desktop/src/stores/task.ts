@@ -1,12 +1,13 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { createTask, fetchTask } from '@/api/client'
+import { cancelTask, createTask, fetchTask } from '@/api/client'
 import { useChatStore } from '@/stores/chat'
 import type { TaskRecord } from '@/types/task'
 
 export const useTaskStore = defineStore('task', () => {
   const current = ref<TaskRecord | null>(null)
   const polling = ref(false)
+  const interrupting = ref(false)
   let pollTimer: ReturnType<typeof setInterval> | null = null
 
   function stopPolling() {
@@ -26,9 +27,29 @@ export const useTaskStore = defineStore('task', () => {
     syncToChat(current.value)
     if (
       current.value.status === 'completed' ||
-      current.value.status === 'failed'
+      current.value.status === 'failed' ||
+      current.value.status === 'cancelled'
     ) {
       stopPolling()
+    }
+  }
+
+  async function interruptTask() {
+    const task = current.value
+    if (!task || (task.status !== 'pending' && task.status !== 'running')) {
+      return
+    }
+    if (interrupting.value) return
+    interrupting.value = true
+    try {
+      await cancelTask(task.id)
+      await refresh(task.id)
+      stopPolling()
+    } catch (e) {
+      console.error(e)
+      throw e
+    } finally {
+      interrupting.value = false
     }
   }
 
@@ -53,5 +74,14 @@ export const useTaskStore = defineStore('task', () => {
     current.value = null
   }
 
-  return { current, polling, submitTask, refresh, clear, stopPolling }
+  return {
+    current,
+    polling,
+    interrupting,
+    submitTask,
+    refresh,
+    clear,
+    stopPolling,
+    interruptTask,
+  }
 })

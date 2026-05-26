@@ -15,7 +15,7 @@ from app.services.memory.episodic_selector import select_episodes
 from app.services.memory.episodic_store import episodic_store
 from app.services.reply_format import normalize_assistant_reply
 from app.services.task.task_prompt import TASK_MODE_HINT
-from app.services.task.task_store import task_store
+from app.services.task.task_store import TaskCancelledError, task_store
 
 logger = logging.getLogger(__name__)
 
@@ -25,11 +25,14 @@ async def _run_task_job(
     prompt: str,
     thinking_enabled: bool | None,
 ) -> None:
+    if task_store.is_cancelled(task_id):
+        return
     task_store.set_status(task_id, "running")
     step_id: str | None = None
 
     async def on_tool_start(tool_name: str, arguments: dict) -> None:
         nonlocal step_id
+        task_store.abort_if_cancelled(task_id)
         args_preview = ", ".join(f"{k}={v!r}" for k, v in list(arguments.items())[:3])
         step = task_store.append_step(
             task_id,
@@ -96,7 +99,10 @@ async def _run_task_job(
                 max_tool_rounds=task_cfg.max_tool_rounds,
                 on_tool_start=on_tool_start,
                 on_tool_end=on_tool_end,
+                should_cancel=lambda: task_store.is_cancelled(task_id),
             )
+            if task_store.is_cancelled(task_id):
+                return
             if used_tools:
                 chat_history_store.append_assistant(
                     normalize_assistant_reply(reply),
@@ -114,6 +120,9 @@ async def _run_task_job(
                 thinking_enabled=thinking_enabled,
             )
 
+        if task_store.is_cancelled(task_id):
+            return
+
         task_store.complete(task_id, reply, images, thinking)
         finished = task_store.get(task_id)
         if finished:
@@ -126,7 +135,16 @@ async def _run_task_job(
             from app.services.memory.episodic_reflector import schedule_episode_reflect
 
             schedule_episode_reflect(finished)
+    except TaskCancelledError:
+        if not task_store.is_cancelled(task_id):
+            task_store.mark_cancelled(task_id)
+    except asyncio.CancelledError:
+        if task_store.is_cancelled(task_id):
+            return
+        raise
     except Exception as e:
+        if task_store.is_cancelled(task_id):
+            return
         logger.exception("task %s failed", task_id)
         task_store.set_status(task_id, "failed", error=str(e))
         task_store.append_step(task_id, "任务失败", detail=str(e), status="error")
@@ -135,7 +153,10 @@ async def _run_task_job(
             from app.services.memory.episodic_reflector import schedule_episode_reflect
 
             schedule_episode_reflect(failed)
+    finally:
+        task_store.clear_running_job(task_id)
 
 
 def schedule_task(task_id: str, prompt: str, thinking_enabled: bool | None = None) -> None:
-    asyncio.create_task(_run_task_job(task_id, prompt, thinking_enabled))
+    job = asyncio.create_task(_run_task_job(task_id, prompt, thinking_enabled))
+    task_store.register_running_job(task_id, job)

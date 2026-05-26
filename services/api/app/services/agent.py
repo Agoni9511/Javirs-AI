@@ -36,15 +36,19 @@ MCP_TOOL_SYSTEM = """
 **windows-mcp（复杂 UI 自动化、截图）：**
 - windows__App：从开始菜单启动（名称模糊匹配，不如 builtin__OpenTerminal 稳）
 - windows__PowerShell：后台执行命令（无窗口）；要弹窗请用 builtin__OpenTerminal
-- windows__Screenshot / windows__Snapshot：截图与界面识别
+- windows__Screenshot：快速截屏（优先）；需要可点击坐标树时用 windows__Snapshot
 - filesystem__*：读写项目目录内文件
 
-**微信 wechat__***：登录、收消息、发文字（见配置）。
+**微信 wechat__*（ClawBot / iLink 机器人，不是 PC 版微信客户端）：**
+- wechat__get_messages：仅返回「发给该 ClawBot」的消息；message_count=0 表示 Bot 收件箱暂无新消息，**不等于**用户手机/PC 微信里没有未读。
+- 用户要看「自己微信里谁发了消息、聊天列表、未读红点」：用 builtin__LaunchApp 或 windows__App 打开微信 → **一次** windows__Screenshot → 用工具结果里的 imageUrl 调用 builtin__DescribeImage；不要连拍多张 Snapshot，不要反复 get_messages。
+- 未配置 wechat MCP 或未扫码登录时，直接说明限制，勿假装已读个人微信。
+- 后台自动回复默认关闭；需要时在 config.local 开启 wechat.enabled / autoReply。
 
 用户要打开 PowerShell/CMD/终端时，**必须**调用 builtin__OpenTerminal，不要只说已打开。
-截图或用户上传的图片会显示在聊天窗口，但你看不到像素本身；需要准确理解画面时请调用 builtin__DescribeImage（传入 /api/media/… URL）。
+截图工具返回的文本里会带 imageUrl；DescribeImage **必须**传入该 URL，禁止空参调用。
 生图请用 builtin__GenerateImage，不要声称无法绘图。
-微信 QR 在 %USERPROFILE%\\.mcp-wechat-server\\qrcode.png。
+微信扫码登录 QR：%USERPROFILE%\\.mcp-wechat-server\\qrcode.png。
 """
 
 
@@ -93,6 +97,7 @@ async def run_with_tools(
     max_tool_rounds: int | None = None,
     on_tool_start: ToolStartCallback | None = None,
     on_tool_end: ToolEndCallback | None = None,
+    should_cancel: Callable[[], bool] | None = None,
 ) -> tuple[str, bool, list[str], list[str]]:
     """返回 (回复文本, 是否实际调用过工具, 图片 URL 列表, 各轮思考内容)。"""
     cfg = cfg or get_llm_config()
@@ -128,6 +133,14 @@ async def run_with_tools(
     thinking_steps: list[str] = []
 
     for _ in range(max_rounds):
+        if should_cancel and should_cancel():
+            return (
+                "（任务已中断）",
+                used_tools,
+                user_images,
+                thinking_steps,
+            )
+
         kwargs: dict[str, Any] = {
             "model": cfg.model,
             "messages": messages,

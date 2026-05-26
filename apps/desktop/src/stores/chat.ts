@@ -33,6 +33,7 @@ export const useChatStore = defineStore('chat', () => {
   const messages = ref<Message[]>([WELCOME])
   const sending = ref(false)
   const historyLoaded = ref(false)
+  let activeAbort: AbortController | null = null
 
   async function loadHistory() {
     try {
@@ -68,12 +69,14 @@ export const useChatStore = defineStore('chat', () => {
     })
 
     sending.value = true
+    activeAbort = new AbortController()
     const prefs = usePreferencesStore()
     try {
       const { reply, images: replyImages, thinking, messages: serverMessages } =
         await postChatMessage(content, {
           thinkingEnabled: prefs.thinkingEnabled,
           images: images.length ? images : undefined,
+          signal: activeAbort.signal,
         })
 
       if (serverMessages?.length) {
@@ -97,6 +100,15 @@ export const useChatStore = defineStore('chat', () => {
         })
       }
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        messages.value.push({
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content: '（已停止生成）',
+          createdAt: Date.now(),
+        })
+        return
+      }
       const hint = err instanceof Error ? err.message : '未知错误'
       const is422 =
         hint.includes('422') ||
@@ -116,7 +128,12 @@ export const useChatStore = defineStore('chat', () => {
       })
     } finally {
       sending.value = false
+      activeAbort = null
     }
+  }
+
+  function abortSending() {
+    activeAbort?.abort()
   }
 
   function appendTaskTurn(prompt: string, taskId: string) {
@@ -150,6 +167,8 @@ export const useChatStore = defineStore('chat', () => {
       msg.images = task.images?.length ? task.images : undefined
     } else if (task.status === 'failed') {
       msg.content = task.error || '任务失败'
+    } else if (task.status === 'cancelled') {
+      msg.content = task.reply || '任务已中断。'
     }
   }
 
@@ -159,6 +178,7 @@ export const useChatStore = defineStore('chat', () => {
     historyLoaded,
     loadHistory,
     sendMessage,
+    abortSending,
     appendTaskTurn,
     syncTaskProgress,
   }

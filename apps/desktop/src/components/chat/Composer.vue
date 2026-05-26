@@ -6,11 +6,17 @@ import { MAX_CHAT_IMAGES, uploadChatImage } from '@/api/client'
 import { usePreferencesStore, type SendMode } from '@/stores/preferences'
 
 const props = defineProps<{
+  /** 完全禁用输入区（如正在提交任务） */
   disabled?: boolean
+  /** 仅锁定输入，发送位可显示为中断 */
+  inputLocked?: boolean
+  interruptible?: boolean
+  interrupting?: boolean
 }>()
 
 const emit = defineEmits<{
   send: [payload: { text: string; images?: string[] }]
+  abort: []
 }>()
 
 type PendingImage = {
@@ -46,13 +52,23 @@ const currentLabel = computed(
   () => SEND_MODES.find((m) => m.value === sendMode.value)?.label ?? '对话',
 )
 
+const inputDisabled = computed(() => props.disabled || props.inputLocked)
+
 const canSend = computed(
   () =>
-    !props.disabled &&
+    !inputDisabled.value &&
     !imageUploading.value &&
     (draft.value.trim().length > 0 ||
       pendingImages.value.some((p) => p.url && !p.error)),
 )
+
+function onPrimaryAction() {
+  if (props.interruptible) {
+    emit('abort')
+    return
+  }
+  submit()
+}
 
 function previewSrc(item: PendingImage) {
   if (item.url) {
@@ -69,7 +85,7 @@ async function onFilesSelected(e: Event) {
   if (!fileList?.length) {
     return
   }
-  if (props.disabled) {
+  if (inputDisabled.value) {
     input.value = ''
     return
   }
@@ -145,7 +161,7 @@ function submit() {
   const urls = pendingImages.value
     .filter((p) => p.url && !p.error)
     .map((p) => p.url as string)
-  if ((!text && !urls.length) || props.disabled || imageUploading.value) return
+  if ((!text && !urls.length) || inputDisabled.value || imageUploading.value) return
   emit('send', { text, images: urls.length ? urls : undefined })
   draft.value = ''
   clearPending()
@@ -159,7 +175,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 function toggleModeMenu() {
-  if (props.disabled) return
+  if (inputDisabled.value) return
   modeOpen.value = !modeOpen.value
 }
 
@@ -232,7 +248,7 @@ onUnmounted(() => {
           type="button"
           class="composer__mode-trigger"
           :class="{ 'composer__mode-trigger--open': modeOpen }"
-          :disabled="disabled"
+          :disabled="inputDisabled"
           aria-haspopup="listbox"
           :aria-expanded="modeOpen"
           aria-label="发送模式"
@@ -300,7 +316,7 @@ onUnmounted(() => {
         class="composer__attach"
         :class="{
           'composer__attach--disabled':
-            disabled || imageUploading || pendingImages.length >= MAX_CHAT_IMAGES,
+            inputDisabled || imageUploading || pendingImages.length >= MAX_CHAT_IMAGES,
         }"
         aria-label="添加图片"
         title="添加图片"
@@ -311,7 +327,7 @@ onUnmounted(() => {
           class="composer__file-input"
           accept="image/*,.png,.jpg,.jpeg,.webp,.gif"
           multiple
-          :disabled="disabled || imageUploading || pendingImages.length >= MAX_CHAT_IMAGES"
+          :disabled="inputDisabled || imageUploading || pendingImages.length >= MAX_CHAT_IMAGES"
           @change="onFilesSelected"
         />
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -340,17 +356,43 @@ onUnmounted(() => {
         class="composer__input"
         rows="1"
         :placeholder="sendMode === 'task' ? '描述要完成的目标…' : '输入消息，可附图…'"
-        :disabled="disabled"
+        :disabled="inputDisabled"
         @keydown="onKeydown"
       />
       <button
         type="button"
         class="composer__send"
-        :disabled="!canSend"
-        :aria-label="sendMode === 'task' ? '提交任务' : '发送'"
-        @click="submit"
+        :class="{ 'composer__send--stop': interruptible }"
+        :disabled="interruptible ? interrupting : !canSend"
+        :aria-label="
+          interruptible
+            ? interrupting
+              ? '正在停止'
+              : '停止'
+            : sendMode === 'task'
+              ? '提交任务'
+              : '发送'
+        "
+        @click="onPrimaryAction"
       >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg
+          v-if="interruptible"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          <rect
+            x="7"
+            y="7"
+            width="10"
+            height="10"
+            rx="1.5"
+            fill="currentColor"
+          />
+        </svg>
+        <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path
             d="M5 12h12M13 6l6 6-6 6"
             stroke="currentColor"
@@ -698,5 +740,18 @@ onUnmounted(() => {
 .composer__send:disabled {
   opacity: 0.35;
   cursor: not-allowed;
+}
+
+.composer__send--stop {
+  color: #fecaca;
+  background: rgba(248, 113, 113, 0.85);
+}
+
+.composer__send--stop:hover:not(:disabled) {
+  background: #f87171;
+}
+
+.composer__send--stop:disabled {
+  opacity: 0.55;
 }
 </style>

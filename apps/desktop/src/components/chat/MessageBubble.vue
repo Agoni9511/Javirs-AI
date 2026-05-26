@@ -40,6 +40,7 @@ const taskProgressLabel = computed(() => {
     return n > 1 ? `任务过程（${n} 步）` : '任务过程'
   }
   if (props.message.taskStatus === 'failed') return '任务过程（失败）'
+  if (props.message.taskStatus === 'cancelled') return '任务过程（已中断）'
   return n > 0 ? `任务执行中（${n} 步）` : '任务执行中'
 })
 

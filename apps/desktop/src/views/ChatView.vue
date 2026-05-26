@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAppStore } from '@/stores/app'
 import { useChatStore } from '@/stores/chat'
@@ -13,7 +13,15 @@ const task = useTaskStore()
 const app = useAppStore()
 const prefs = usePreferencesStore()
 const { messages, sending } = storeToRefs(chat)
+const { current: currentTask, interrupting: taskInterrupting } = storeToRefs(task)
 const submittingTask = ref(false)
+
+const taskRunning = computed(() => {
+  const s = currentTask.value?.status
+  return s === 'pending' || s === 'running'
+})
+
+const interruptible = computed(() => sending.value || taskRunning.value)
 
 async function onSend(payload: { text: string; images?: string[] }) {
   const { text, images } = payload
@@ -41,13 +49,34 @@ async function onSend(payload: { text: string; images?: string[] }) {
   }
   await chat.sendMessage(text, images)
 }
+
+async function onAbort() {
+  if (sending.value) {
+    chat.abortSending()
+    return
+  }
+  if (taskRunning.value) {
+    try {
+      await task.interruptTask()
+    } catch {
+      /* 忽略 */
+    }
+  }
+}
 </script>
 
 <template>
   <div class="chat-view">
     <div class="chat-view__glow" aria-hidden="true" />
     <MessageList :messages="messages" :sending="sending" />
-    <Composer :disabled="sending || submittingTask" @send="onSend" />
+    <Composer
+      :disabled="submittingTask"
+      :input-locked="sending || submittingTask"
+      :interruptible="interruptible"
+      :interrupting="taskInterrupting"
+      @send="onSend"
+      @abort="onAbort"
+    />
   </div>
 </template>
 
