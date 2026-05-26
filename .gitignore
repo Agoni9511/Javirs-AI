@@ -1,0 +1,17 @@
+node_modules/
+dist/
+target/
+**/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.log
+.env
+.env.local
+resources/config.local.json
+services/api/.env
+services/api/data/chat-media/
+services/api/data/*.json
+apps/desktop/.env
+**/.tauri/
+*.local.json

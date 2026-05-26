@@ -1,0 +1,46 @@
+{
+  "displayName": "贾维斯",
+  "api": {
+    "baseUrl": "http://127.0.0.1:8765"
+  },
+  "vision": {
+    "enabled": true,
+    "provider": "gemini",
+    "apiKey": "你的-Google-AI-Studio-API-Key",
+    "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai/",
+    "understandModel": "gemini-2.5-flash",
+    "generateModel": "gemini-2.5-flash-image",
+    "nativeApiBase": "https://generativelanguage.googleapis.com/v1beta"
+  },
+  "llm": {
+    "enabled": true,
+    "baseUrl": "https://api.deepseek.com",
+    "model": "deepseek-v4-flash",
+    "apiKey": "你的-DeepSeek-API-Key",
+    "temperature": 0.7,
+    "maxTokens": 4096,
+    "systemPrompt": "你是贾维斯，一位简洁、友好的个人 AI 桌面助手。"
+  },
+  "mcp": {
+    "enabled": true,
+    "maxToolRounds": 8
+  },
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "E:/AI/workflow/Jarvis"
+      ]
+    },
+    "windows": {
+      "command": "D:\\develop\\python\\py3.14\\Scripts\\windows-mcp.exe",
+      "args": ["serve", "--transport", "stdio"]
+    },
+    "wechat": {
+      "command": "bun",
+      "args": ["E:/AI/mcp/mcp-wechat-server/src/index.ts"]
+    }
+  }
+}

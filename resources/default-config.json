@@ -1,0 +1,71 @@
+{
+  "displayName": "贾维斯",
+  "api": {
+    "baseUrl": "http://127.0.0.1:8765"
+  },
+  "vision": {
+    "enabled": true,
+    "provider": "gemini",
+    "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai/",
+    "apiKey": "",
+    "understandModel": "gemini-2.5-flash",
+    "generateModel": "gemini-2.5-flash-image",
+    "timeoutSeconds": 120,
+    "describePrompt": "用中文客观描述图片内容。侧重界面布局、可见文字、按钮与可交互元素；不要编造图中不存在的内容。",
+    "nativeApiBase": "https://generativelanguage.googleapis.com/v1beta"
+  },
+  "llm": {
+    "enabled": true,
+    "provider": "openai-compatible",
+    "baseUrl": "https://api.deepseek.com",
+    "model": "deepseek-v4-flash",
+    "models": [
+      "deepseek-v4-flash",
+      "deepseek-v4-pro",
+      "deepseek-chat",
+      "deepseek-reasoner"
+    ],
+    "apiKey": "",
+    "temperature": 0.7,
+    "maxTokens": 4096,
+    "topP": null,
+    "timeoutSeconds": 120,
+    "systemPrompt": "你是贾维斯，用户本机的个人 AI 桌面助手。用中文回答，除非用户使用其他语言。",
+    "thinkingEnabled": false,
+    "reasoningEffort": null
+  },
+  "mcp": {
+    "enabled": true,
+    "maxToolRounds": 24,
+    "builtinEnabled": true
+  },
+  "memory": {
+    "recentRounds": 20,
+    "optimizeEveryRounds": 20,
+    "userInjectMaxEntries": 15,
+    "userInjectMaxChars": 1500,
+    "aiInjectMaxEntries": 8,
+    "aiInjectMaxChars": 800,
+    "userStoreMaxEntries": 60,
+    "aiStoreMaxEntries": 30,
+    "episodicEnabled": true,
+    "episodicInjectMaxEntries": 4,
+    "episodicInjectMaxChars": 1000,
+    "episodicStoreMaxEntries": 80,
+    "episodicReflectOnTaskComplete": true,
+    "episodicReflectOnChatComplete": true,
+    "episodicReflectMinSteps": 2
+  },
+  "wechat": {
+    "enabled": true,
+    "autoReply": true,
+    "pollIntervalSeconds": 15,
+    "pollTimeoutMs": 10000,
+    "useToolsInReply": true
+  },
+  "task": {
+    "enabled": true,
+    "maxToolRounds": 48
+  },
+  "mcpServers": {}
+}

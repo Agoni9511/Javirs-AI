@@ -1,0 +1,141 @@
+from __future__ import annotations
+
+import asyncio
+import logging
+
+from app.config.settings import get_llm_config, get_mcp_config, get_task_config
+from app.services.agent import MCP_TOOL_SYSTEM, run_with_tools
+from app.services.memory import (
+    build_system_prompt,
+    chat_history_store,
+    get_recent_chat_turns,
+    schedule_optimize_if_needed,
+)
+from app.services.memory.episodic_selector import select_episodes
+from app.services.memory.episodic_store import episodic_store
+from app.services.reply_format import normalize_assistant_reply
+from app.services.task.task_prompt import TASK_MODE_HINT
+from app.services.task.task_store import task_store
+
+logger = logging.getLogger(__name__)
+
+
+async def _run_task_job(
+    task_id: str,
+    prompt: str,
+    thinking_enabled: bool | None,
+) -> None:
+    task_store.set_status(task_id, "running")
+    step_id: str | None = None
+
+    async def on_tool_start(tool_name: str, arguments: dict) -> None:
+        nonlocal step_id
+        args_preview = ", ".join(f"{k}={v!r}" for k, v in list(arguments.items())[:3])
+        step = task_store.append_step(
+            task_id,
+            f"调用 {tool_name}",
+            detail=args_preview or "…",
+            status="running",
+            tool=tool_name,
+        )
+        step_id = step.id
+
+    async def on_tool_end(tool_name: str, ok: bool, preview: str) -> None:
+        nonlocal step_id
+        if step_id:
+            task_store.update_step(
+                task_id,
+                step_id,
+                status="done" if ok else "error",
+                detail=preview[:500] or ("成功" if ok else "失败"),
+            )
+            step_id = None
+        else:
+            task_store.append_step(
+                task_id,
+                f"调用 {tool_name}",
+                detail=preview[:500],
+                status="done" if ok else "error",
+                tool=tool_name,
+            )
+
+    try:
+        task_cfg = get_task_config()
+        mcp_cfg = get_mcp_config()
+        cfg = get_llm_config()
+
+        if not cfg.enabled or not cfg.is_configured:
+            task_store.set_status(task_id, "failed", error="LLM 未配置或未启用")
+            return
+
+        episodes = select_episodes(prompt)
+        episode_ids = [e.id for e in episodes]
+        if episode_ids:
+            episodic_store.record_usage(episode_ids)
+
+        system = build_system_prompt(
+            TASK_MODE_HINT + "\n\n" + MCP_TOOL_SYSTEM,
+            user_intent=prompt,
+            preselected_episodes=episodes,
+        )
+        user_line = f"[任务] {prompt}"
+
+        if mcp_cfg.enabled:
+            chat_history_store.append_user(
+                user_line,
+                task_id=task_id,
+                episode_ids=episode_ids,
+            )
+            turns = get_recent_chat_turns()
+
+            reply, used_tools, images, thinking = await run_with_tools(
+                turns,
+                cfg,
+                system_prompt=system,
+                thinking_enabled=thinking_enabled,
+                max_tool_rounds=task_cfg.max_tool_rounds,
+                on_tool_start=on_tool_start,
+                on_tool_end=on_tool_end,
+            )
+            if used_tools:
+                chat_history_store.append_assistant(
+                    normalize_assistant_reply(reply),
+                    images,
+                    task_id=task_id,
+                )
+                schedule_optimize_if_needed()
+        else:
+            from app.services.chat import _generate_for_user_text
+
+            reply, _, images, thinking = await _generate_for_user_text(
+                user_line,
+                persist=True,
+                channel_hint=TASK_MODE_HINT,
+                thinking_enabled=thinking_enabled,
+            )
+
+        task_store.complete(task_id, reply, images, thinking)
+        finished = task_store.get(task_id)
+        if finished:
+            if episode_ids and finished.status == "completed":
+                episodic_store.record_usage(
+                    episode_ids,
+                    success=True,
+                    increment_use=False,
+                )
+            from app.services.memory.episodic_reflector import schedule_episode_reflect
+
+            schedule_episode_reflect(finished)
+    except Exception as e:
+        logger.exception("task %s failed", task_id)
+        task_store.set_status(task_id, "failed", error=str(e))
+        task_store.append_step(task_id, "任务失败", detail=str(e), status="error")
+        failed = task_store.get(task_id)
+        if failed:
+            from app.services.memory.episodic_reflector import schedule_episode_reflect
+
+            schedule_episode_reflect(failed)
+
+
+def schedule_task(task_id: str, prompt: str, thinking_enabled: bool | None = None) -> None:
+    asyncio.create_task(_run_task_job(task_id, prompt, thinking_enabled))
