@@ -4,7 +4,8 @@ import asyncio
 import logging
 
 from app.config.settings import get_llm_config, get_mcp_config, get_task_config
-from app.services.agent import MCP_TOOL_SYSTEM, run_with_tools
+from app.config.settings import get_prompts_config
+from app.services.agent import run_with_tools
 from app.services.memory import (
     build_system_prompt,
     chat_history_store,
@@ -14,7 +15,6 @@ from app.services.memory import (
 from app.services.memory.episodic_selector import select_episodes
 from app.services.memory.episodic_store import episodic_store
 from app.services.reply_format import normalize_assistant_reply
-from app.services.task.task_prompt import TASK_MODE_HINT
 from app.services.task.task_store import TaskCancelledError, task_store
 
 logger = logging.getLogger(__name__)
@@ -76,8 +76,9 @@ async def _run_task_job(
         if episode_ids:
             episodic_store.record_usage(episode_ids)
 
+        prompts = get_prompts_config()
         system = build_system_prompt(
-            TASK_MODE_HINT + "\n\n" + MCP_TOOL_SYSTEM,
+            prompts.task_mode.strip() + "\n\n" + prompts.mcp_tools.strip(),
             user_intent=prompt,
             preselected_episodes=episodes,
         )
@@ -116,7 +117,7 @@ async def _run_task_job(
             reply, _, images, thinking = await _generate_for_user_text(
                 user_line,
                 persist=True,
-                channel_hint=TASK_MODE_HINT,
+                channel_hint=prompts.task_mode,
                 thinking_enabled=thinking_enabled,
             )
 
@@ -154,6 +155,11 @@ async def _run_task_job(
 
             schedule_episode_reflect(failed)
     finally:
+        if task_store.is_cancelled(task_id):
+            chat_history_store.finalize_pending_user_turn(
+                get_prompts_config().task_abort_reply,
+                task_id=task_id,
+            )
         task_store.clear_running_job(task_id)
 
 

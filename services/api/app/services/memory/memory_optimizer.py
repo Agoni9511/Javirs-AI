@@ -9,32 +9,13 @@ from typing import Any
 
 from openai import APIError
 
-from app.config.settings import MemoryConfig, get_llm_config, get_settings
+from app.config.settings import MemoryConfig, get_llm_config, get_prompts_config, get_settings
 from app.services.llm import _client
 from app.services.memory.memory_guard import is_sensitive, sanitize_entry
 from app.services.memory.memory_store import chat_history_store, memory_store
 from app.services.memory.models import MemoryEntry
 
 logger = logging.getLogger(__name__)
-
-OPTIMIZER_PROMPT = """你是贾维斯记忆整理器。根据最近对话片段，更新长期记忆 JSON。
-
-规则：
-1. 只输出 JSON 对象，不要 markdown。
-2. 禁止写入密码、API Key、身份证等敏感信息。
-3. 用户记忆 scope=user；助手 persona/风格 scope=assistant。
-4. category 只能是：identity, habit, preference, event_recent, event_old, context, style, capability, boundary。
-5. priority 数字越小越重要；你会给出建议值，系统会按 category 再 clamp。
-6. 习惯与临时事件可并存；旧事件可 archive。
-7. 助手 style 记忆应描述「简洁、无 Markdown/emoji」等，不要保存卖萌、表演式语气。
-8. ops 数组，每项为 {"action":"upsert"|"archive","scope":"user"|"assistant","entry":{...}}。
-9. upsert 的 entry 需含 content, category, priority；可选 habitStrength(0-1), sourceRounds。
-10. archive 的 entry 只需 id。
-
-输出格式：
-{"ops":[{"action":"upsert","scope":"user","entry":{"content":"...","category":"habit","priority":15,"habitStrength":0.8,"sourceRounds":[18,19,20]}}]}
-"""
-
 
 def _round_messages(start: int, end: int) -> str:
     data = chat_history_store.load()
@@ -155,7 +136,7 @@ async def run_optimizer(round_start: int, round_end: int) -> None:
             client.chat.completions.create,
             model=cfg.model,
             messages=[
-                {"role": "system", "content": OPTIMIZER_PROMPT},
+                {"role": "system", "content": get_prompts_config().memory_optimizer},
                 {"role": "user", "content": user_prompt},
             ],
             temperature=0.2,

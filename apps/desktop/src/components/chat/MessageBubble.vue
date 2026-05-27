@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { Message } from '@/types/chat'
 import { apiBaseUrl } from '@/config'
+import { renderMarkdown } from '@/utils/markdown'
 
 const props = defineProps<{
   message: Message
@@ -46,7 +47,11 @@ const taskProgressLabel = computed(() => {
 
 const lines = computed(() => props.message.content.split('\n'))
 
-const hasText = computed(() => lines.value.some((l) => l.length))
+const hasText = computed(() => props.message.content.trim().length > 0)
+
+const assistantHtml = computed(() =>
+  !isUser.value && hasText.value ? renderMarkdown(props.message.content) : '',
+)
 </script>
 
 <template>
@@ -114,7 +119,12 @@ const hasText = computed(() => lines.value.some((l) => l.length))
         />
       </a>
     </div>
-    <div v-if="hasText" class="bubble__text">
+    <div
+      v-if="hasText && !isUser"
+      class="bubble__text bubble__markdown"
+      v-html="assistantHtml"
+    />
+    <div v-else-if="hasText" class="bubble__text">
       <p v-for="(line, i) in lines" :key="i" class="bubble__line">
         <template v-if="line">{{ line }}</template>
         <br v-else />

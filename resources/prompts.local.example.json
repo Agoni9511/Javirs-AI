@@ -1,0 +1,5 @@
+{
+  "_comment": "复制为 prompts.local.json（已在 .gitignore）。只写要覆盖的键，会覆盖 default-prompts.json。",
+  "mcpTools": "（可选）覆盖 MCP 工具说明……",
+  "replyStyle": "（可选）覆盖回复风格……"
+}

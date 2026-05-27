@@ -62,6 +62,13 @@ def get_chat_history() -> ChatHistoryResponse:
     return ChatHistoryResponse(**data)
 
 
+@router.post("/chat/abort", response_model=ChatHistoryResponse)
+def abort_chat() -> ChatHistoryResponse:
+    """中断进行中的对话：保留 user，写入「已停止生成」闭合本轮。"""
+    data = chat_service.abort_pending_turn()
+    return ChatHistoryResponse(**data)
+
+
 @router.post("/chat", response_model=ChatResponse)
 async def chat(body: ChatRequest) -> ChatResponse:
     from app.config.settings import get_llm_config

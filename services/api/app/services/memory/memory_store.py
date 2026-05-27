@@ -182,6 +182,53 @@ class ChatHistoryStore:
     def total_rounds(self) -> int:
         return self.load().total_rounds
 
+    def _has_assistant_for_round(self, data: ChatHistoryFile, round_no: int) -> bool:
+        return any(m.role == "assistant" and m.round == round_no for m in data.messages)
+
+    def rollback_pending_user_turn(self, *, task_id: str | None = None) -> bool:
+        """移除末尾未配对的 user 消息，避免中断后残留进下一轮上下文。"""
+        data = self.load()
+        if not data.messages:
+            return False
+        last = data.messages[-1]
+        if last.role != "user":
+            return False
+        if task_id is not None and last.task_id != task_id:
+            return False
+        if self._has_assistant_for_round(data, last.round):
+            return False
+        data.messages.pop()
+        data.total_rounds = max(
+            (m.round for m in data.messages if m.role == "assistant"),
+            default=0,
+        )
+        self.save(data)
+        return True
+
+    def finalize_pending_user_turn(
+        self,
+        assistant_content: str,
+        *,
+        task_id: str | None = None,
+    ) -> bool:
+        """为末尾未配对的 user 补上 assistant，闭合本轮。"""
+        data = self.load()
+        if not data.messages:
+            return False
+        last = data.messages[-1]
+        if last.role != "user":
+            return False
+        if task_id is not None and last.task_id != task_id:
+            return False
+        if self._has_assistant_for_round(data, last.round):
+            return False
+        self.append_assistant(
+            assistant_content.strip(),
+            task_id=task_id or last.task_id,
+            episode_ids=last.episode_ids or None,
+        )
+        return True
+
     def to_api_messages(self) -> list[dict]:
         return self.load().to_api_messages()
 

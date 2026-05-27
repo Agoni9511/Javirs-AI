@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from openai import APIError
 
-from app.config.settings import get_llm_config, get_memory_config
+from app.config.settings import get_llm_config, get_memory_config, get_prompts_config
 from app.services.llm import _client
 from app.services.memory.episodic_models import EpisodicEpisode
 from app.services.memory.episodic_selector import find_similar_for_reflect
@@ -24,22 +24,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 ReflectStatus = Literal["completed", "failed"]
-
-REFLECTOR_PROMPT = """你是贾维斯操作经验整理器。根据一次任务或对话的工具调用轨迹，更新「情景操作经验」JSON。
-
-规则：
-1. 只输出 JSON，不要 markdown。
-2. 先对照「已有相似经验」：若已有条目可覆盖本次教训，action=reuse；若需补充新场景，action=upsert；若过于简单或无新教训，action=skip。
-3. category 只能是：daily_ops, file_open, app_launch, terminal, window_ui, filesystem, wechat, misc。
-4. entry 字段：title（短标题）, summary（1-3 句）, reuseHint（何时复用）, recommended（字符串数组）, antiPatterns（字符串数组）, tags（关键词数组）。
-5. 重点沉淀：工具选错、PATH/路径问题、应先 Snapshot 再操作、成功路径。
-6. 不要写入密码、API Key；路径中的用户名可泛化为「用户目录」。
-7. reuse 时填 reuseEpisodeId（必须是已有经验 id）；upsert 时不要填 id（系统生成）。
-
-输出格式：
-{"action":"reuse|upsert|skip","reuseEpisodeId":"...","entry":{"category":"file_open","title":"...","summary":"...","reuseHint":"...","recommended":["..."],"antiPatterns":["..."],"tags":["..."]}}
-"""
-
 
 @dataclass
 class ReflectSource:
@@ -214,7 +198,7 @@ async def run_reflect(source: ReflectSource, *, for_chat: bool = False) -> None:
             client.chat.completions.create,
             model=llm.model,
             messages=[
-                {"role": "system", "content": REFLECTOR_PROMPT},
+                {"role": "system", "content": get_prompts_config().episodic_reflector},
                 {"role": "user", "content": user_prompt},
             ],
             temperature=0.2,

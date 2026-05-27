@@ -11,11 +11,15 @@ from typing import Any
 from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.config.prompt_defaults import DEFAULT_PROMPTS
+
 _API_ROOT = Path(__file__).resolve().parents[2]
 _REPO_ROOT = _API_ROOT.parents[1]
 _ENV_FILE = _API_ROOT / ".env"
 _DEFAULT_CONFIG = _REPO_ROOT / "resources" / "default-config.json"
 _LOCAL_CONFIG = _REPO_ROOT / "resources" / "config.local.json"
+_DEFAULT_PROMPTS_FILE = _REPO_ROOT / "resources" / "default-prompts.json"
+_LOCAL_PROMPTS_FILE = _REPO_ROOT / "resources" / "prompts.local.json"
 
 
 class LlmConfig(BaseModel):
@@ -118,6 +122,24 @@ class TaskConfig(BaseModel):
     max_tool_rounds: int = Field(default=48, alias="maxToolRounds")
 
 
+class PromptsConfig(BaseModel):
+    """可配置提示词（与 llm.systemPrompt、vision.describePrompt 并列）。"""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    reply_style: str = Field(default="", alias="replyStyle")
+    memory_conflict_hint: str = Field(default="", alias="memoryConflictHint")
+    episodic_hint: str = Field(default="", alias="episodicHint")
+    mcp_tools: str = Field(default="", alias="mcpTools")
+    task_mode: str = Field(default="", alias="taskMode")
+    attachment_hint: str = Field(default="", alias="attachmentHint")
+    wechat_channel: str = Field(default="", alias="wechatChannel")
+    memory_optimizer: str = Field(default="", alias="memoryOptimizer")
+    episodic_reflector: str = Field(default="", alias="episodicReflector")
+    chat_abort_reply: str = Field(default="", alias="chatAbortReply")
+    task_abort_reply: str = Field(default="", alias="taskAbortReply")
+
+
 class VisionConfig(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -161,6 +183,7 @@ class AppSettings(BaseModel):
     memory: MemoryConfig = Field(default_factory=MemoryConfig)
     wechat: WechatConfig = Field(default_factory=WechatConfig)
     task: TaskConfig = Field(default_factory=TaskConfig)
+    prompts: PromptsConfig = Field(default_factory=PromptsConfig)
     mcp_servers: dict[str, dict[str, Any]] = Field(
         default_factory=dict, alias="mcpServers"
     )
@@ -177,6 +200,36 @@ def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any
 
 def _load_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _string_prompt_dict(raw: Any) -> dict[str, str]:
+    if not isinstance(raw, dict):
+        return {}
+    return {
+        k: v
+        for k, v in raw.items()
+        if isinstance(k, str) and isinstance(v, str) and not k.startswith("_")
+    }
+
+
+def _load_prompts_json(path: Path) -> dict[str, str]:
+    if not path.is_file():
+        return {}
+    return _string_prompt_dict(_load_json(path))
+
+
+def _merge_prompts(data: dict[str, Any]) -> None:
+    """合并提示词，优先级从低到高：
+    1. prompt_defaults.DEFAULT_PROMPTS（代码兜底）
+    2. resources/default-prompts.json（仓库默认，提示词工程主文件）
+    3. default-config.json / config.local.json 的 prompts 段
+    4. resources/prompts.local.json（本地专用，不提交 git）
+    """
+    merged: dict[str, str] = dict(DEFAULT_PROMPTS)
+    merged.update(_load_prompts_json(_DEFAULT_PROMPTS_FILE))
+    merged.update(_string_prompt_dict(data.get("prompts")))
+    merged.update(_load_prompts_json(_LOCAL_PROMPTS_FILE))
+    data["prompts"] = merged
 
 
 def _apply_env(data: dict[str, Any]) -> None:
@@ -238,6 +291,7 @@ def get_settings() -> AppSettings:
     if _LOCAL_CONFIG.is_file():
         _deep_merge(data, _load_json(_LOCAL_CONFIG))
 
+    _merge_prompts(data)
     _apply_env(data)
     return AppSettings.model_validate(data)
 
@@ -264,6 +318,10 @@ def get_wechat_config() -> WechatConfig:
 
 def get_task_config() -> TaskConfig:
     return get_settings().task
+
+
+def get_prompts_config() -> PromptsConfig:
+    return get_settings().prompts
 
 
 def get_mcp_servers() -> dict[str, dict[str, Any]]:

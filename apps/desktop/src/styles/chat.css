@@ -72,6 +72,96 @@ textarea {
   color: var(--text);
 }
 
+/* 助手消息 Markdown（MessageBubble） */
+.bubble__markdown {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.bubble__markdown :first-child {
+  margin-top: 0;
+}
+
+.bubble__markdown :last-child {
+  margin-bottom: 0;
+}
+
+.bubble__markdown p {
+  margin: 0 0 0.65em;
+}
+
+.bubble__markdown ul,
+.bubble__markdown ol {
+  margin: 0.35em 0 0.75em;
+  padding-left: 1.35em;
+}
+
+.bubble__markdown li {
+  margin: 0.2em 0;
+}
+
+.bubble__markdown li::marker {
+  color: var(--text-muted);
+}
+
+.bubble__markdown strong {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.bubble__markdown code {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 0.9em;
+  padding: 0.12em 0.35em;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--border);
+}
+
+.bubble__markdown pre {
+  margin: 0.5em 0 0.75em;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--border);
+}
+
+.bubble__markdown pre code {
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 12px;
+}
+
+.bubble__markdown blockquote {
+  margin: 0.5em 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--accent);
+  color: var(--text-muted);
+}
+
+.bubble__markdown a {
+  color: var(--accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.bubble__markdown h1,
+.bubble__markdown h2,
+.bubble__markdown h3 {
+  margin: 0.75em 0 0.4em;
+  font-size: 1em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.bubble__markdown hr {
+  margin: 0.75em 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
 /* 消息区滚动条 */
 .message-list::-webkit-scrollbar {
   width: 8px;
@@ -88,4 +178,28 @@ textarea {
 
 .message-list::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.16);
+}
+
+/* 表格样式 */
+.bubble__markdown table {
+  border-collapse: collapse;
+  margin: 0.5em 0 0.75em;
+  width: 100%;
+  font-size: 0.9em;
+}
+
+.bubble__markdown th,
+.bubble__markdown td {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+.bubble__markdown th {
+  background: rgba(255, 255, 255, 0.06);
+  font-weight: 600;
+}
+
+.bubble__markdown tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.03);
 }

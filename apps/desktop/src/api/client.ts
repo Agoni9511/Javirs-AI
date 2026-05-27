@@ -111,6 +111,16 @@ export async function fetchChatHistory(): Promise<ChatHistoryResult> {
   return (await res.json()) as ChatHistoryResult
 }
 
+/** 中断对话：保留 user，服务端写入「已停止生成」 */
+export async function abortChatTurn(): Promise<ChatHistoryResult> {
+  const res = await fetch(`${apiBaseUrl}/api/chat/abort`, { method: 'POST' })
+  if (!res.ok) {
+    const raw = await res.text()
+    throw new Error(parseErrorDetail(raw, res.status))
+  }
+  return (await res.json()) as ChatHistoryResult
+}
+
 const CHAT_IMAGE_TYPES = new Set([
   'image/png',
   'image/jpeg',

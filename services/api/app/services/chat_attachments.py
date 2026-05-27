@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-_ATTACHMENT_HINT = (
-    "需要理解画面内容时请调用 builtin__DescribeImage，传入下列 imageUrl；不要凭猜测描述图片。"
-)
+from app.config.settings import get_prompts_config
 
 
 def enrich_user_message_for_agent(content: str, images: list[str] | None) -> str:
@@ -13,7 +11,8 @@ def enrich_user_message_for_agent(content: str, images: list[str] | None) -> str
     if not urls:
         return text
     lines = "\n".join(f"- {u}" for u in urls)
-    block = f"【用户附带的图片】\n{lines}\n{_ATTACHMENT_HINT}"
+    hint = get_prompts_config().attachment_hint.strip()
+    block = f"【用户附带的图片】\n{lines}\n{hint}"
     if text:
         return f"{text}\n\n{block}"
     return block

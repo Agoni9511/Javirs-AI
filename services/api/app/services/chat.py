@@ -6,7 +6,8 @@ import asyncio
 from typing import Any
 
 from app.config.settings import get_llm_config, get_mcp_config
-from app.services.agent import MCP_TOOL_SYSTEM, run_with_tools
+from app.config.settings import get_prompts_config
+from app.services.agent import run_with_tools
 from app.services.llm import (
     ChatTurn,
     LlmDisabledError,
@@ -28,12 +29,17 @@ from app.services.reply_format import normalize_assistant_reply
 
 ChatReply = tuple[str, bool, list[str], list[str]]
 
-
 def get_history_for_ui() -> dict[str, Any]:
     return {
         "totalRounds": chat_history_store.total_rounds(),
         "messages": chat_history_store.to_api_messages(),
     }
+
+
+def abort_pending_turn() -> dict[str, Any]:
+    """用户中断对话：保留 user，补上 assistant 标记已停止，闭合本轮。"""
+    chat_history_store.finalize_pending_user_turn(get_prompts_config().chat_abort_reply)
+    return get_history_for_ui()
 
 
 async def generate_reply_async(
@@ -115,6 +121,7 @@ async def _generate_for_user_text(
     *,
     user_images: list[str] | None = None,
     channel_hint: str = "",
+    plain_text_reply: bool = False,
     use_tools: bool | None = None,
     thinking_enabled: bool | None = None,
     reasoning_effort: str | None = None,
@@ -163,7 +170,7 @@ async def _generate_for_user_text(
         episodes = select_episodes(text) if mcp_cfg.enabled and mcp_manager.has_tools() else []
         episode_ids = [e.id for e in episodes]
 
-    extra = MCP_TOOL_SYSTEM
+    extra = get_prompts_config().mcp_tools
     if channel_hint.strip():
         extra = channel_hint.strip() + "\n\n" + extra
     system = build_system_prompt(
@@ -202,7 +209,7 @@ async def _generate_for_user_text(
 
         if persist:
             assistant_msg = chat_history_store.append_assistant(
-                normalize_assistant_reply(reply),
+                normalize_assistant_reply(reply, plain_text=plain_text_reply),
                 images,
             )
             if episode_ids and used_tools:
@@ -216,7 +223,12 @@ async def _generate_for_user_text(
                     success=True,
                 )
 
-        return normalize_assistant_reply(reply), used_tools, images, thinking
+        return (
+            normalize_assistant_reply(reply, plain_text=plain_text_reply),
+            used_tools,
+            images,
+            thinking,
+        )
     except (LlmNotConfiguredError, LlmDisabledError) as e:
         return str(e), False, [], []
     except RuntimeError as e:

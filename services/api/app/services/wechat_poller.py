@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.config.settings import get_llm_config, get_wechat_config
+from app.config.settings import get_llm_config, get_prompts_config, get_wechat_config
 from app.services.chat import _generate_for_user_text
 from app.services.mcp_manager import mcp_manager
 from app.services.memory import schedule_optimize_if_needed
@@ -19,13 +19,6 @@ logger = logging.getLogger(__name__)
 GET_MESSAGES = "wechat__get_messages"
 SEND_TEXT = "wechat__send_text_message"
 SEND_TYPING = "wechat__send_typing"
-
-WECHAT_CHANNEL_HINT = """
-【微信通道】你正在通过微信 iLink Bot 自动回复对方。
-- 回复会直接发到微信，适合手机阅读：短句、纯文本，不要 Markdown。
-- 对方看不到桌面聊天窗口；若需截图/操作电脑，可说明「请在贾维斯桌面里操作」。
-"""
-
 
 @dataclass
 class WechatPollerState:
@@ -169,7 +162,8 @@ class WechatPoller:
             reply, _, _, _ = await _generate_for_user_text(
                 user_line,
                 persist=True,
-                channel_hint=WECHAT_CHANNEL_HINT,
+                channel_hint=get_prompts_config().wechat_channel,
+                plain_text_reply=True,
                 use_tools=cfg.use_tools_in_reply,
             )
         except Exception as e:

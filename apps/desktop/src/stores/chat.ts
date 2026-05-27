@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { onMounted, ref } from 'vue'
-import { fetchChatHistory, postChatMessage } from '@/api/client'
+import { abortChatTurn, fetchChatHistory, postChatMessage } from '@/api/client'
 import { apiBaseUrl } from '@/config'
 import { usePreferencesStore } from '@/stores/preferences'
 import type { Message } from '@/types/chat'
@@ -101,12 +101,21 @@ export const useChatStore = defineStore('chat', () => {
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
-        messages.value.push({
-          id: crypto.randomUUID(),
-          role: 'assistant',
-          content: '（已停止生成）',
-          createdAt: Date.now(),
-        })
+        try {
+          const data = await abortChatTurn()
+          if (data.messages.length) {
+            messages.value = data.messages.map(mapApiMessage)
+          } else {
+            messages.value = [WELCOME]
+          }
+        } catch {
+          messages.value.push({
+            id: crypto.randomUUID(),
+            role: 'assistant',
+            content: '（已停止生成）',
+            createdAt: Date.now(),
+          })
+        }
         return
       }
       const hint = err instanceof Error ? err.message : '未知错误'

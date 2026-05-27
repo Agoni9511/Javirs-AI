@@ -8,7 +8,7 @@ from typing import Any
 
 from openai import APIError, AsyncOpenAI
 
-from app.config.settings import LlmConfig, get_llm_config, get_mcp_config
+from app.config.settings import LlmConfig, get_llm_config, get_mcp_config, get_prompts_config
 from app.services.llm import (
     ChatTurn,
     LlmDisabledError,
@@ -19,38 +19,6 @@ from app.services.llm import (
     message_reasoning,
 )
 from app.services.mcp_manager import mcp_manager
-
-MCP_TOOL_SYSTEM = """
-你已接入本机 MCP 工具。**禁止**声称「无法调用系统接口」或「只有文件读写」。
-
-**内置工具（builtin，优先用于常见桌面操作，稳定可靠）：**
-- builtin__OpenTerminal：打开可见的 PowerShell / CMD / Windows Terminal 窗口
-- builtin__RunPowerShell：执行 PowerShell（visible=true 弹窗，false 后台并返回输出）
-- builtin__LaunchApp：启动应用（powershell、cmd、wt、notepad 或 exe 路径）
-- builtin__OpenPath：用资源管理器打开文件夹/文件
-
-**视觉（Gemini / 百炼千问，由你决定是否调用；主对话仍用 DeepSeek）：**
-- builtin__DescribeImage：理解图片并返回客观描述（截图后需要读界面/文字/按钮时再调，勿凭猜测）
-- builtin__GenerateImage：按描述生成配图/设计草图（仅当用户明确要「生成/画一张图」时）
-
-**windows-mcp（复杂 UI 自动化、截图）：**
-- windows__App：从开始菜单启动（名称模糊匹配，不如 builtin__OpenTerminal 稳）
-- windows__PowerShell：后台执行命令（无窗口）；要弹窗请用 builtin__OpenTerminal
-- windows__Screenshot：快速截屏（优先）；需要可点击坐标树时用 windows__Snapshot
-- filesystem__*：读写项目目录内文件
-
-**微信 wechat__*（ClawBot / iLink 机器人，不是 PC 版微信客户端）：**
-- wechat__get_messages：仅返回「发给该 ClawBot」的消息；message_count=0 表示 Bot 收件箱暂无新消息，**不等于**用户手机/PC 微信里没有未读。
-- 用户要看「自己微信里谁发了消息、聊天列表、未读红点」：用 builtin__LaunchApp 或 windows__App 打开微信 → **一次** windows__Screenshot → 用工具结果里的 imageUrl 调用 builtin__DescribeImage；不要连拍多张 Snapshot，不要反复 get_messages。
-- 未配置 wechat MCP 或未扫码登录时，直接说明限制，勿假装已读个人微信。
-- 后台自动回复默认关闭；需要时在 config.local 开启 wechat.enabled / autoReply。
-
-用户要打开 PowerShell/CMD/终端时，**必须**调用 builtin__OpenTerminal，不要只说已打开。
-截图工具返回的文本里会带 imageUrl；DescribeImage **必须**传入该 URL，禁止空参调用。
-生图请用 builtin__GenerateImage，不要声称无法绘图。
-微信扫码登录 QR：%USERPROFILE%\\.mcp-wechat-server\\qrcode.png。
-"""
-
 
 def _client_async(cfg: LlmConfig) -> AsyncOpenAI:
     return AsyncOpenAI(
@@ -121,7 +89,7 @@ async def run_with_tools(
 
     tools = mcp_manager.get_openai_tools()
     base_system = system_prompt if system_prompt is not None else cfg.system_prompt.strip()
-    base_system = base_system + MCP_TOOL_SYSTEM
+    base_system = base_system + "\n\n" + get_prompts_config().mcp_tools.strip()
     messages: list[dict[str, Any]] = _build_messages(turns, base_system)
     if messages[-1]["role"] != "user":
         raise ValueError("最后一条消息须为用户消息")
