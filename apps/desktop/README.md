@@ -44,7 +44,9 @@ Tauri 2 + Vue 3。对话 UI 通过 HTTP 调用 `services/api`（默认 `http://1
 
 ```text
 src/views/ChatView.vue
+src/views/SettingsView.vue   # 设置页（含「性能追踪」waterfall）
+src/components/settings/TraceWaterfallPanel.vue
 src/components/chat/
-src/api/client.ts          # POST /api/chat
+src/api/client.ts          # POST /api/chat、GET /api/debug/trace/latest
 src/stores/chat.ts
 ```

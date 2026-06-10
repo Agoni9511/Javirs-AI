@@ -1,23 +1,31 @@
 :root {
-  --bg: #0a0c10;
-  --bg-elevated: #10141c;
-  --surface: #141922;
-  --surface-elevated: #1c2330;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.12);
-  --text: #eef1f6;
-  --text-muted: #8b93a7;
-  --text-faint: #5c6478;
-  --accent: #4d8dff;
-  --accent-hover: #6ba0ff;
-  --accent-glow: rgba(77, 141, 255, 0.35);
-  --accent-soft: rgba(77, 141, 255, 0.12);
-  --user-bubble: linear-gradient(135deg, #3b6fd9 0%, #5b8def 100%);
-  --assistant-bubble: #1a2130;
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 8px 32px rgba(0, 0, 0, 0.35);
-  --radius: 14px;
-  --radius-sm: 10px;
+  --bg: #0f0b0a;
+  --bg-elevated: #181411;
+  --surface: #1e1815;
+  --surface-elevated: #2a221e;
+  --border: rgba(255, 200, 150, 0.07);
+  --border-strong: rgba(255, 200, 150, 0.13);
+  --text: #efe8e0;
+  --text-muted: #b0a090;
+  --text-faint: #807060;
+  --accent: #d4963a;
+  --accent-hover: #e0a848;
+  --accent-glow: rgba(212, 150, 58, 0.32);
+  --accent-soft: rgba(212, 150, 58, 0.1);
+  --user-bubble: linear-gradient(135deg, #8e45ad 0%, #d4586a 100%);
+  --assistant-bubble: rgba(30, 24, 21, 0.75);
+  --task-surface: rgba(212, 150, 58, 0.05);
+  --task-surface-strong: rgba(212, 150, 58, 0.09);
+  --task-border: rgba(212, 150, 58, 0.18);
+  --task-label: #f0d8b0;
+  --task-running: #d4963a;
+  --task-success: #5abf8a;
+  --task-error: #e06060;
+  --task-cancelled: #d4a030;
+  --shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 18px 42px rgba(0, 0, 0, 0.35);
+  --radius: 16px;
+  --radius-sm: 12px;
   --radius-pill: 999px;
   --font: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   --message-max: 720px;
@@ -39,9 +47,12 @@ body,
 body {
   font-family: var(--font);
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.6;
   color: var(--text);
-  background: var(--bg);
+  background:
+    radial-gradient(circle at top, rgba(212, 150, 58, 0.07), transparent 30%),
+    radial-gradient(circle at bottom right, rgba(180, 80, 120, 0.05), transparent 40%),
+    linear-gradient(180deg, #12100e 0%, #0f0b0a 100%);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
@@ -75,7 +86,7 @@ textarea {
 /* 助手消息 Markdown（MessageBubble） */
 .bubble__markdown {
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.72;
 }
 
 .bubble__markdown :first-child {
@@ -87,7 +98,7 @@ textarea {
 }
 
 .bubble__markdown p {
-  margin: 0 0 0.65em;
+  margin: 0 0 0.8em;
 }
 
 .bubble__markdown ul,
@@ -150,8 +161,8 @@ textarea {
 .bubble__markdown h1,
 .bubble__markdown h2,
 .bubble__markdown h3 {
-  margin: 0.75em 0 0.4em;
-  font-size: 1em;
+  margin: 0.95em 0 0.45em;
+  font-size: 1.02em;
   font-weight: 600;
   line-height: 1.35;
 }

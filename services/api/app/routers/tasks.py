@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.config.settings import get_task_config
-from app.services.task.task_runner import schedule_task
+from app.domains.tasks.runner import schedule_task
 from app.services.task.task_store import task_store
 
 router = APIRouter(tags=["tasks"])

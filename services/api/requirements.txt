@@ -5,4 +5,5 @@ pydantic>=2.10.0
 openai>=1.60.0
 python-dotenv>=1.0.0
 httpx>=0.28.0
+websockets>=14.0
 mcp>=1.6.0

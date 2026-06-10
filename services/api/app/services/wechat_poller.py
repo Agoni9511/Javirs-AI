@@ -10,9 +10,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.config.settings import get_llm_config, get_prompts_config, get_wechat_config
-from app.services.chat import _generate_for_user_text
+from app.domains.conversation.service import _generate_for_user_text
 from app.services.mcp_manager import mcp_manager
-from app.services.memory import schedule_optimize_if_needed
+from app.services.memory.memory_optimizer import schedule_optimize_if_needed
 
 logger = logging.getLogger(__name__)
 

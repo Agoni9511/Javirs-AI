@@ -17,6 +17,7 @@ _MIME = {
     ".jpeg": "image/jpeg",
     ".webp": "image/webp",
     ".gif": "image/gif",
+    ".mp3": "audio/mpeg",
 }
 
 @router.post("/media/upload")

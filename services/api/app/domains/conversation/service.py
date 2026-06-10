@@ -1,4 +1,4 @@
-"""对话编排入口（服务端历史 + 长期记忆）。"""
+"""Conversation orchestration entrypoints."""
 
 from __future__ import annotations
 
@@ -7,6 +7,10 @@ from typing import Any
 
 from app.config.settings import get_llm_config, get_mcp_config
 from app.config.settings import get_prompts_config
+from app.domains.conversation.context_builder import default_context_builder
+from app.domains.conversation.history import ConversationHistoryService
+from app.infrastructure.persistence.json.chat_history_repository import chat_history_store
+from app.observability.trace import request_trace, span
 from app.services.agent import run_with_tools
 from app.services.llm import (
     ChatTurn,
@@ -14,12 +18,7 @@ from app.services.llm import (
     LlmNotConfiguredError,
     chat_completion,
 )
-from app.services.memory import (
-    build_system_prompt,
-    chat_history_store,
-    get_recent_chat_turns,
-    schedule_optimize_if_needed,
-)
+from app.services.memory.memory_optimizer import schedule_optimize_if_needed
 from app.services.memory.episodic_reflector import schedule_chat_episode_reflect
 from app.services.memory.episodic_selector import select_episodes
 from app.services.memory.episodic_store import episodic_store
@@ -28,18 +27,15 @@ from app.services.mcp_manager import mcp_manager
 from app.services.reply_format import normalize_assistant_reply
 
 ChatReply = tuple[str, bool, list[str], list[str]]
+history_service = ConversationHistoryService(chat_history_store)
+
 
 def get_history_for_ui() -> dict[str, Any]:
-    return {
-        "totalRounds": chat_history_store.total_rounds(),
-        "messages": chat_history_store.to_api_messages(),
-    }
+    return history_service.get_history_for_ui()
 
 
 def abort_pending_turn() -> dict[str, Any]:
-    """用户中断对话：保留 user，补上 assistant 标记已停止，闭合本轮。"""
-    chat_history_store.finalize_pending_user_turn(get_prompts_config().chat_abort_reply)
-    return get_history_for_ui()
+    return history_service.abort_pending_turn()
 
 
 async def generate_reply_async(
@@ -48,7 +44,6 @@ async def generate_reply_async(
     thinking_enabled: bool | None = None,
     reasoning_effort: str | None = None,
 ) -> ChatReply:
-    """兼容旧客户端：仍接受完整 messages，但不写入服务端历史。"""
     text = ""
     for t in reversed(turns):
         if t.get("role") == "user":
@@ -70,7 +65,6 @@ async def chat_turn(
     thinking_enabled: bool | None = None,
     reasoning_effort: str | None = None,
 ) -> dict[str, Any]:
-    """新流程：追加用户消息 → 生成回复 → 持久化 → 可选触发记忆整理。"""
     text = user_message.strip()
     image_urls = [u.strip() for u in (images or []) if u and u.strip()]
     if not text and not image_urls:
@@ -86,13 +80,14 @@ async def chat_turn(
         }
 
     display_text = text or ("（图片）" if image_urls else "")
-    reply, used_tools, reply_images, thinking = await _generate_for_user_text(
-        display_text,
-        user_images=image_urls,
-        persist=True,
-        thinking_enabled=thinking_enabled,
-        reasoning_effort=reasoning_effort,
-    )
+    async with request_trace("chat", display_text):
+        reply, used_tools, reply_images, thinking = await _generate_for_user_text(
+            display_text,
+            user_images=image_urls,
+            persist=True,
+            thinking_enabled=thinking_enabled,
+            reasoning_effort=reasoning_effort,
+        )
     memory_optimized = schedule_optimize_if_needed()
 
     cfg = get_llm_config()
@@ -173,12 +168,14 @@ async def _generate_for_user_text(
     extra = get_prompts_config().mcp_tools
     if channel_hint.strip():
         extra = channel_hint.strip() + "\n\n" + extra
-    system = build_system_prompt(
-        extra,
-        user_intent=text,
-        preselected_episodes=episodes if episodes else None,
-    )
-    turns = get_recent_chat_turns()
+
+    async with span("context.build", "构建上下文"):
+        system = default_context_builder.build_system_prompt(
+            extra,
+            user_intent=text,
+            preselected_episodes=episodes if episodes else None,
+        )
+        turns = default_context_builder.get_recent_chat_turns()
 
     if use_tools is None:
         use_tools = mcp_cfg.enabled and mcp_manager.has_tools()
@@ -187,24 +184,26 @@ async def _generate_for_user_text(
 
     try:
         if use_tools:
-            reply, used_tools, images, thinking = await run_with_tools(
-                turns,
-                cfg,
-                system_prompt=system,
-                thinking_enabled=thinking_enabled,
-                reasoning_effort=reasoning_effort,
-                on_tool_start=trace.on_tool_start,
-                on_tool_end=trace.on_tool_end,
-            )
+            async with span("agent.run", "Agent 工具推理", model=cfg.model):
+                reply, used_tools, images, thinking = await run_with_tools(
+                    turns,
+                    cfg,
+                    system_prompt=system,
+                    thinking_enabled=thinking_enabled,
+                    reasoning_effort=reasoning_effort,
+                    on_tool_start=trace.on_tool_start,
+                    on_tool_end=trace.on_tool_end,
+                )
         else:
-            reply, thinking = await asyncio.to_thread(
-                chat_completion,
-                turns,
-                cfg,
-                system,
-                thinking_enabled,
-                reasoning_effort,
-            )
+            async with span("llm.completion", "大模型推理", model=cfg.model):
+                reply, thinking = await asyncio.to_thread(
+                    chat_completion,
+                    turns,
+                    cfg,
+                    system,
+                    thinking_enabled,
+                    reasoning_effort,
+                )
             used_tools, images = False, []
 
         if persist:

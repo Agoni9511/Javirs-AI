@@ -68,6 +68,7 @@ API 启动时会连接各 Server，将工具转为 LLM `tools`；对话中模型
 | GET | `/health` | 健康检查 + LLM / MCP 状态 |
 | GET | `/api/llm` | 公开 LLM 配置（不含 Key） |
 | GET | `/api/mcp` | MCP 连接与工具列表 |
+| GET | `/api/debug/trace/latest` | 最近一次 chat/task 性能 span（需 `debug.traceEnabled`） |
 | POST | `/api/chat` | 对话，见下方 |
 
 ### POST /api/chat
@@ -90,11 +91,44 @@ API 启动时会连接各 Server，将工具转为 LLM `tools`；对话中模型
 }
 ```
 
+### GET /api/debug/trace/latest
+
+返回内存中**最新一条**请求 trace（不持久化）。响应示例：
+
+```json
+{
+  "traceEnabled": true,
+  "trace": {
+    "traceId": "tr_abc123",
+    "kind": "chat",
+    "summary": "帮我查一下…",
+    "totalMs": 4200.5,
+    "startedAt": 1710000000000,
+    "status": "ok",
+    "spans": [
+      {
+        "id": "sp_…",
+        "parentId": null,
+        "name": "context.build",
+        "label": "构建上下文",
+        "startMs": 0.2,
+        "durationMs": 45.1,
+        "status": "ok",
+        "attrs": {}
+      }
+    ]
+  }
+}
+```
+
+`trace` 为 `null` 表示尚无数据。关闭采集：`debug.traceEnabled: false`（见 [配置说明](../../resources/配置说明.md)）。
+
 ## 目录
 
 ```text
 app/
 ├── config/settings.py    # 配置加载
+├── observability/        # 请求级 trace（span + latest store）
 ├── services/llm.py       # OpenAI 兼容调用
 ├── services/chat.py      # 编排入口
 └── routers/

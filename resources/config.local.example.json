@@ -3,6 +3,70 @@
   "api": {
     "baseUrl": "http://127.0.0.1:8765"
   },
+  "voice": {
+    "enabled": true,
+    "provider": "qwen-tts-realtime",
+    "mode": "stream",
+    "common": {
+      "baseUrl": "wss://dashscope.aliyuncs.com/api-ws/v1/realtime",
+      "streamFormat": "pcm",
+      "streamBufferSeconds": 0.35
+    },
+    "openai": {
+      "voice": "alloy"
+    },
+    "cosyvoice2": {
+      "baseUrl": "https://你的-EAS-服务地址",
+      "token": "你的-EAS-Token",
+      "model": "CosyVoice2-0.5B",
+      "mode": "natural_language_replication",
+      "referenceAudioId": "上传参考音频后得到的ID",
+      "outputFormat": "mp3",
+      "sampleRate": 24000,
+      "bitRate": 128000,
+      "volume": 1.0,
+      "speed": 1.0
+    },
+    "qwenTts": {
+      "baseUrl": "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation",
+      "apiKey": "你的-百炼-API-Key",
+      "model": "qwen3-tts-flash",
+      "voice": "Cherry",
+      "format": "wav",
+      "sampleRate": 24000,
+      "volume": 1.0,
+      "speed": 1.0,
+      "pitch": 1.0
+    },
+    "qwenTtsRealtime": {
+      "wsUrl": "wss://dashscope.aliyuncs.com/api-ws/v1/realtime",
+      "apiKey": "",
+      "model": "qwen3-tts-flash-realtime",
+      "voice": "Cherry",
+      "mode": "server_commit",
+      "languageType": "Chinese",
+      "responseFormat": "pcm",
+      "sampleRate": 24000,
+      "speechRate": 1.0,
+      "volume": 50,
+      "pitchRate": 1.0,
+      "workspaceId": ""
+    },
+    "xfyunSuper": {
+      "appId": "你的-讯飞-AppId",
+      "apiKey": "你的-讯飞-ApiKey",
+      "apiSecret": "你的-讯飞-ApiSecret",
+      "vcn": "x5_lingfeiyi_flow",
+      "oralLevel": "mid",
+      "sparkAssist": 1
+    },
+    "xfyun": {
+      "appId": "保留旧版讯飞-AppId",
+      "apiKey": "保留旧版讯飞-ApiKey",
+      "apiSecret": "保留旧版讯飞-ApiSecret",
+      "vcn": "x4_guanshan"
+    }
+  },
   "vision": {
     "enabled": true,
     "provider": "gemini",

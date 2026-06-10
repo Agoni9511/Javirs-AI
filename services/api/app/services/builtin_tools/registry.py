@@ -242,7 +242,9 @@ def get_builtin_tools() -> list[BuiltinToolDef]:
             handler=lambda a: _wrap_sync(_open_path_sync, path=a.get("path", "")),
         ),
     ]
+    from app.services.builtin_tools.perception import get_perception_builtin_tools
     from app.services.builtin_tools.vision import get_vision_builtin_tools
 
+    tools.extend(get_perception_builtin_tools())
     tools.extend(get_vision_builtin_tools())
     return tools

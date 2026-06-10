@@ -8,5 +8,9 @@ marked.setOptions({
 
 export function renderMarkdown(content: string): string {
   const raw = marked.parse(content, { async: false }) as string
-  return DOMPurify.sanitize(raw, { USE_PROFILES: { html: true } })
+  return DOMPurify.sanitize(raw, {
+    USE_PROFILES: { html: true },
+    ADD_TAGS: [],
+    FORBID_TAGS: ['img'],
+  })
 }

@@ -3,6 +3,100 @@
   "api": {
     "baseUrl": "http://127.0.0.1:8765"
   },
+  "voice": {
+    "enabled": true,
+    "provider": "qwen-tts-realtime",
+    "mode": "stream",
+    "common": {
+      "baseUrl": "wss://dashscope.aliyuncs.com/api-ws/v1/realtime",
+      "streamUrl": "",
+      "streamFormat": "pcm",
+      "streamBufferSeconds": 0.35,
+      "splitText": false,
+      "timeoutSeconds": 300,
+      "maxSentencesPerRequest": 20,
+      "maxCharsPerSentence": 200
+    },
+    "openai": {
+      "voice": "default"
+    },
+    "cosyvoice2": {
+      "baseUrl": "",
+      "token": "",
+      "model": "CosyVoice2-0.5B",
+      "mode": "natural_language_replication",
+      "referenceAudioId": "",
+      "outputFormat": "mp3",
+      "sampleRate": 24000,
+      "bitRate": 128000,
+      "volume": 1.0,
+      "speed": 1.0,
+      "instruct": ""
+    },
+    "qwenTts": {
+      "baseUrl": "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation",
+      "apiKey": "sk-89b272c4ef6f42f8851de0bb17042bcf",
+      "model": "qwen3-tts-flash",
+      "voice": "Cherry",
+      "format": "wav",
+      "sampleRate": 24000,
+      "volume": 1.0,
+      "speed": 1.0,
+      "pitch": 1.0
+    },
+    "qwenTtsRealtime": {
+      "wsUrl": "wss://dashscope.aliyuncs.com/api-ws/v1/realtime",
+      "apiKey": "sk-89b272c4ef6f42f8851de0bb17042bcf",
+      "model": "qwen3-tts-flash-realtime",
+      "voice": "Cherry",
+      "mode": "server_commit",
+      "languageType": "Chinese",
+      "responseFormat": "pcm",
+      "sampleRate": 24000,
+      "speechRate": 1.0,
+      "volume": 50,
+      "pitchRate": 1.0,
+      "workspaceId": ""
+    },
+    "xfyun": {
+      "appId": "fd170e6f",
+      "apiKey": "070a8b2df6f0e4a331556396cde8c6b2",
+      "apiSecret": "ZDcwZGE1MjE1MjNiZjg2MmE3ZGM2MjM1",
+      "vcn": "x4_xiaoyan",
+      "aue": "lame",
+      "auf": "audio/L16;rate=16000",
+      "tte": "UTF8",
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "reg": "0",
+      "rdn": "0"
+    },
+    "xfyunSuper": {
+      "appId": "fd170e6f",
+      "apiKey": "070a8b2df6f0e4a331556396cde8c6b2",
+      "apiSecret": "ZDcwZGE1MjE1MjNiZjg2MmE3ZGM2MjM1",
+      "vcn": "x6_lingfeiyi_pro",
+      "oralLevel": "mid",
+      "sparkAssist": 1,
+      "stopSplit": 0,
+      "remain": 0,
+      "speed": 50,
+      "volume": 50,
+      "pitch": 50,
+      "bgs": 0,
+      "reg": 0,
+      "rdn": 0,
+      "rhy": 0,
+      "audio": {
+        "encoding": "lame",
+        "sampleRate": 24000,
+        "channels": 1,
+        "bitDepth": 16,
+        "frameSize": 0
+      }
+    }
+  },
   "vision": {
     "enabled": true,
     "provider": "gemini",
@@ -66,6 +160,9 @@
   "task": {
     "enabled": true,
     "maxToolRounds": 48
+  },
+  "debug": {
+    "traceEnabled": true
   },
   "mcpServers": {}
 }

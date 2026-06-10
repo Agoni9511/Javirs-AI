@@ -3,7 +3,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
-from app.services import chat as chat_service
+from app.domains.conversation import service as chat_service
 
 router = APIRouter(tags=["chat"])
 

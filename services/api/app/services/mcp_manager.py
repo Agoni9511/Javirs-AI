@@ -15,6 +15,7 @@ from mcp.types import ImageContent
 
 from app.services.builtin_tools import BUILTIN_SERVER_ID, get_builtin_tools
 from app.services.media_store import save_image, save_image_base64
+from app.observability.trace import span
 
 logger = logging.getLogger(__name__)
 
@@ -214,6 +215,9 @@ class McpManager:
 
         listed = await session.list_tools()
         for tool in listed.tools:
+            if tool.name == "read_file":
+                logger.info("MCP %s: 跳过废弃工具 read_file", server_id)
+                continue
             openai_name = _openai_tool_name(server_id, tool.name)
             schema = getattr(tool, "inputSchema", None) or {}
             if hasattr(schema, "model_dump"):
@@ -245,6 +249,16 @@ class McpManager:
             return ToolCallOutcome(text=f"内置工具执行失败: {e}")
 
     async def call_tool(self, openai_name: str, arguments: dict[str, Any]) -> ToolCallOutcome:
+        async with span(
+            f"mcp.{openai_name}",
+            f"工具 {openai_name}",
+            tool=openai_name,
+        ):
+            return await self._call_tool_impl(openai_name, arguments)
+
+    async def _call_tool_impl(
+        self, openai_name: str, arguments: dict[str, Any]
+    ) -> ToolCallOutcome:
         if openai_name not in self._tools:
             return ToolCallOutcome(text=f"未知工具: {openai_name}")
         server_id, mcp_name, _ = self._tools[openai_name]

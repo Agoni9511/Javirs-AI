@@ -19,6 +19,7 @@ from app.services.llm import (
     message_reasoning,
 )
 from app.services.mcp_manager import mcp_manager
+from app.observability.trace import span
 
 def _client_async(cfg: LlmConfig) -> AsyncOpenAI:
     return AsyncOpenAI(
@@ -99,6 +100,7 @@ async def run_with_tools(
     used_tools = False
     user_images: list[str] = []
     thinking_steps: list[str] = []
+    round_num = 0
 
     for _ in range(max_rounds):
         if should_cancel and should_cancel():
@@ -125,8 +127,14 @@ async def run_with_tools(
             kwargs, cfg, thinking_enabled, reasoning_effort
         )
 
+        round_num += 1
         try:
-            response = await client.chat.completions.create(**kwargs)
+            async with span(
+                f"llm.round.{round_num}",
+                f"LLM 第 {round_num} 轮",
+                model=cfg.model,
+            ):
+                response = await client.chat.completions.create(**kwargs)
         except APIError as e:
             raise RuntimeError(f"大模型请求失败: {e}") from e
 

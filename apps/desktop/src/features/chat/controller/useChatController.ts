@@ -1,16 +1,20 @@
-import { defineStore } from 'pinia'
-import { onMounted, ref } from 'vue'
+import { onMounted } from 'vue'
 import { abortChatTurn, fetchChatHistory, postChatMessage } from '@/api/client'
 import { apiBaseUrl } from '@/config'
+import { speakAssistantText } from '@/composables/useVoicePlayer'
+import { useChatStore } from '@/features/chat/store/useChatStore'
+import { usePerceptionController } from '@/features/perception/controller/usePerceptionController'
 import { usePreferencesStore } from '@/stores/preferences'
 import type { Message } from '@/types/chat'
-import type { TaskRecord } from '@/types/task'
 
-const WELCOME: Message = {
-  id: 'welcome',
-  role: 'assistant',
-  content: '你好，我是贾维斯。需要帮忙直接说。',
-  createdAt: Date.now(),
+let activeAbort: AbortController | null = null
+
+function maybeAutoSpeak(content: string, messageId: string) {
+  const text = content.trim()
+  if (!text) return
+  const prefs = usePreferencesStore()
+  if (!prefs.autoSpeakAssistant) return
+  void speakAssistantText(text, messageId).catch(() => {})
 }
 
 function mapApiMessage(raw: {
@@ -29,49 +33,40 @@ function mapApiMessage(raw: {
   }
 }
 
-export const useChatStore = defineStore('chat', () => {
-  const messages = ref<Message[]>([WELCOME])
-  const sending = ref(false)
-  const historyLoaded = ref(false)
-  let activeAbort: AbortController | null = null
+export function useChatController() {
+  const chatStore = useChatStore()
+  const perceptionController = usePerceptionController()
 
   async function loadHistory() {
     try {
       const data = await fetchChatHistory()
-      if (data.messages.length) {
-        messages.value = data.messages.map(mapApiMessage)
-      } else {
-        messages.value = [WELCOME]
-      }
+      chatStore.setMessages(data.messages.map(mapApiMessage))
     } catch {
-      messages.value = [WELCOME]
+      chatStore.resetMessages()
     } finally {
-      historyLoaded.value = true
+      chatStore.setHistoryLoaded(true)
     }
   }
-
-  onMounted(() => {
-    void loadHistory()
-  })
 
   async function sendMessage(text: string, imageUrls?: string[]) {
     const content = text.trim()
     const images = imageUrls?.filter(Boolean) ?? []
-    if ((!content && !images.length) || sending.value) return
+    if ((!content && !images.length) || chatStore.sending) return
 
-    const pendingId = crypto.randomUUID()
-    messages.value.push({
-      id: pendingId,
+    chatStore.pushMessage({
+      id: crypto.randomUUID(),
       role: 'user',
       content: content || '（图片）',
       images: images.length ? images : undefined,
       createdAt: Date.now(),
     })
 
-    sending.value = true
+    chatStore.setSending(true)
     activeAbort = new AbortController()
     const prefs = usePreferencesStore()
     try {
+      await perceptionController.prepareContextForChat()
+
       const { reply, images: replyImages, thinking, messages: serverMessages } =
         await postChatMessage(content, {
           thinkingEnabled: prefs.thinkingEnabled,
@@ -88,9 +83,10 @@ export const useChatStore = defineStore('chat', () => {
             last.images = replyImages
           }
         }
-        messages.value = mapped
+        chatStore.setMessages(mapped)
+        if (last?.role === 'assistant') maybeAutoSpeak(last.content, last.id)
       } else {
-        messages.value.push({
+        chatStore.pushMessage({
           id: crypto.randomUUID(),
           role: 'assistant',
           content: reply,
@@ -98,18 +94,16 @@ export const useChatStore = defineStore('chat', () => {
           thinking: thinking?.length ? thinking : undefined,
           createdAt: Date.now(),
         })
+        const assistant = chatStore.messages[chatStore.messages.length - 1]
+        if (assistant?.role === 'assistant') maybeAutoSpeak(reply, assistant.id)
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         try {
           const data = await abortChatTurn()
-          if (data.messages.length) {
-            messages.value = data.messages.map(mapApiMessage)
-          } else {
-            messages.value = [WELCOME]
-          }
+          chatStore.setMessages(data.messages.map(mapApiMessage))
         } catch {
-          messages.value.push({
+          chatStore.pushMessage({
             id: crypto.randomUUID(),
             role: 'assistant',
             content: '（已停止生成）',
@@ -123,7 +117,7 @@ export const useChatStore = defineStore('chat', () => {
         hint.includes('422') ||
         hint.includes('Field required') ||
         hint.includes('message')
-      messages.value.push({
+      chatStore.pushMessage({
         id: crypto.randomUUID(),
         role: 'assistant',
         content: is422
@@ -136,7 +130,7 @@ export const useChatStore = defineStore('chat', () => {
         createdAt: Date.now(),
       })
     } finally {
-      sending.value = false
+      chatStore.setSending(false)
       activeAbort = null
     }
   }
@@ -145,50 +139,15 @@ export const useChatStore = defineStore('chat', () => {
     activeAbort?.abort()
   }
 
-  function appendTaskTurn(prompt: string, taskId: string) {
-    const now = Date.now()
-    messages.value.push({
-      id: crypto.randomUUID(),
-      role: 'user',
-      content: prompt,
-      createdAt: now,
-    })
-    messages.value.push({
-      id: crypto.randomUUID(),
-      role: 'assistant',
-      content: '',
-      taskId,
-      taskStatus: 'pending',
-      taskSteps: [],
-      createdAt: now + 1,
-    })
-  }
-
-  function syncTaskProgress(task: TaskRecord) {
-    const msg = messages.value.find((m) => m.taskId === task.id)
-    if (!msg) return
-
-    msg.taskStatus = task.status
-    msg.taskSteps = [...task.steps]
-
-    if (task.status === 'completed') {
-      msg.content = task.reply || '任务已完成。'
-      msg.images = task.images?.length ? task.images : undefined
-    } else if (task.status === 'failed') {
-      msg.content = task.error || '任务失败'
-    } else if (task.status === 'cancelled') {
-      msg.content = task.reply || '任务已中断。'
+  onMounted(() => {
+    if (!chatStore.historyLoaded) {
+      void loadHistory()
     }
-  }
+  })
 
   return {
-    messages,
-    sending,
-    historyLoaded,
     loadHistory,
     sendMessage,
     abortSending,
-    appendTaskTurn,
-    syncTaskProgress,
   }
-})
+}

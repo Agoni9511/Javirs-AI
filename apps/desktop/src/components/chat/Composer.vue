@@ -51,6 +51,12 @@ function newId(): string {
 const currentLabel = computed(
   () => SEND_MODES.find((m) => m.value === sendMode.value)?.label ?? '对话',
 )
+const modeHint = computed(() =>
+  sendMode.value === 'task'
+    ? '把复杂目标交给任务模式分步执行'
+    : '适合即时提问、追问和附图讨论',
+)
+const attachmentHint = computed(() => `${pendingImages.value.length}/${MAX_CHAT_IMAGES} 张图片`)
 
 const inputDisabled = computed(() => props.disabled || props.inputLocked)
 
@@ -214,6 +220,10 @@ onUnmounted(() => {
       v-if="pendingImages.length"
       class="composer__attachments"
     >
+      <div class="composer__attachments-label">
+        <span>附件</span>
+        <span>{{ attachmentHint }}</span>
+      </div>
       <figure
         v-for="item in pendingImages"
         :key="item.id"
@@ -239,7 +249,8 @@ onUnmounted(() => {
       </figure>
     </div>
 
-    <div class="composer__panel">
+    <div class="composer__panel-wrap">
+  <div class="composer__panel">
       <div
         ref="modeRoot"
         class="composer__mode"
@@ -375,6 +386,9 @@ onUnmounted(() => {
         "
         @click="onPrimaryAction"
       >
+        <span v-if="!interruptible && sendMode === 'task'" class="composer__send-text">
+          任务
+        </span>
         <svg
           v-if="interruptible"
           width="20"
@@ -402,6 +416,7 @@ onUnmounted(() => {
           />
         </svg>
       </button>
+      </div>
     </div>
     <p v-if="attachError" class="composer__attach-error">{{ attachError }}</p>
   </footer>
@@ -435,7 +450,22 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 8px;
   max-width: var(--message-max);
-  margin: 0 auto 8px;
+  margin: 0 auto 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.composer__attachments-label {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
 }
 
 .composer__thumb {
@@ -486,6 +516,58 @@ onUnmounted(() => {
   background: rgba(180, 40, 40, 0.65);
 }
 
+.composer__panel-wrap {
+  max-width: var(--message-max);
+  margin: 0 auto;
+}
+
+.composer__status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.composer__mode-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.composer__mode-chip-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(238, 241, 246, 0.92);
+}
+
+.composer__mode-chip-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.composer__mode-chip:hover .composer__mode-chip-hint {
+  opacity: 1;
+}
+
+.composer__status-pill {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--accent-hover);
+  background: rgba(77, 141, 255, 0.1);
+  border: 1px solid rgba(77, 141, 255, 0.14);
+}
+
 .composer__attach {
   position: relative;
   flex-shrink: 0;
@@ -525,13 +607,11 @@ onUnmounted(() => {
   display: flex;
   align-items: flex-end;
   gap: 0;
-  max-width: var(--message-max);
-  margin: 0 auto;
   padding: 4px 4px 4px 6px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  box-shadow: var(--shadow-md);
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(20, 25, 34, 0.96), rgba(17, 22, 31, 0.98));
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.28);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -553,7 +633,7 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 8px 4px 8px 2px;
+  padding: 8px 6px 8px 4px;
   border: none;
   border-radius: var(--radius-sm);
   color: var(--text-muted);
@@ -719,10 +799,12 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
+  gap: 6px;
+  min-width: 46px;
   height: 40px;
   margin-left: 2px;
-  border-radius: var(--radius-sm);
+  padding: 0 12px;
+  border-radius: 14px;
   color: #fff;
   background: var(--accent);
   transition: background 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
@@ -740,6 +822,12 @@ onUnmounted(() => {
 .composer__send:disabled {
   opacity: 0.35;
   cursor: not-allowed;
+}
+
+.composer__send-text {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 .composer__send--stop {

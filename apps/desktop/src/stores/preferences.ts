@@ -14,6 +14,7 @@ function readStored(): boolean {
 export type SendMode = 'chat' | 'task'
 
 const MODE_KEY = 'jarvis-send-mode'
+const AUTO_SPEAK_KEY = 'jarvis-auto-speak'
 
 function readMode(): SendMode {
   try {
@@ -23,9 +24,18 @@ function readMode(): SendMode {
   }
 }
 
+function readAutoSpeak(): boolean {
+  try {
+    return localStorage.getItem(AUTO_SPEAK_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
 export const usePreferencesStore = defineStore('preferences', () => {
   const thinkingEnabled = ref(readStored())
   const sendMode = ref<SendMode>(readMode())
+  const autoSpeakAssistant = ref(readAutoSpeak())
 
   function setThinkingEnabled(value: boolean) {
     thinkingEnabled.value = value
@@ -49,5 +59,22 @@ export const usePreferencesStore = defineStore('preferences', () => {
     }
   }
 
-  return { thinkingEnabled, sendMode, setThinkingEnabled, toggleThinkingEnabled, setSendMode }
+  function setAutoSpeakAssistant(value: boolean) {
+    autoSpeakAssistant.value = value
+    try {
+      localStorage.setItem(AUTO_SPEAK_KEY, value ? '1' : '0')
+    } catch {
+      /* ignore */
+    }
+  }
+
+  return {
+    thinkingEnabled,
+    sendMode,
+    autoSpeakAssistant,
+    setThinkingEnabled,
+    toggleThinkingEnabled,
+    setSendMode,
+    setAutoSpeakAssistant,
+  }
 })

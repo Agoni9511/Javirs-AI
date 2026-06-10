@@ -3,9 +3,9 @@ import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { displayName } from '@/config'
+import { useTaskStore } from '@/features/tasks/store/useTaskStore'
 import { useAppStore } from '@/stores/app'
 import { usePreferencesStore } from '@/stores/preferences'
-import { useTaskStore } from '@/stores/task'
 
 const PIN_STORAGE_KEY = 'jarvis-always-on-top'
 
@@ -264,7 +264,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px 10px 20px;
+  padding: 10px 16px 10px 20px;
   border-bottom: 1px solid var(--border);
   background: rgba(16, 20, 28, 0.85);
   backdrop-filter: blur(12px);
@@ -275,8 +275,8 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 1;
   min-width: 0;
-  flex-shrink: 0;
 }
 
 .title-bar__brand--clickable {
@@ -311,8 +311,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex-shrink: 1;
-  min-width: 0;
+  flex-shrink: 0;
   -webkit-app-region: no-drag;
 }
 
@@ -368,6 +367,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 2px;
+  flex-shrink: 0;
 }
 
 .title-bar__control {

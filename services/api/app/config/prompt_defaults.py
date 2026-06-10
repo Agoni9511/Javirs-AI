@@ -28,6 +28,8 @@ DEFAULT_PROMPTS: dict[str, str] = {
 - builtin__RunPowerShell：执行 PowerShell（visible=true 弹窗，false 后台并返回输出）
 - builtin__LaunchApp：启动应用（powershell、cmd、wt、notepad 或 exe 路径）
 - builtin__OpenPath：用资源管理器打开文件夹/文件
+- builtin__CaptureCameraFrame：通过桌面端抓取当前摄像头单帧，并返回图片 URL
+- builtin__DescribeCameraScene：通过桌面端抓取当前摄像头单帧，再调用视觉模型返回场景描述
 
 **视觉（Gemini / 百炼千问，由你决定是否调用；主对话仍用 DeepSeek）：**
 - builtin__DescribeImage：理解图片并返回客观描述（截图后需要读界面/文字/按钮时再调，勿凭猜测）
@@ -47,6 +49,7 @@ DEFAULT_PROMPTS: dict[str, str] = {
 
 用户要打开 PowerShell/CMD/终端时，**必须**调用 builtin__OpenTerminal，不要只说已打开。
 截图工具返回的文本里会带 imageUrl；DescribeImage **必须**传入该 URL，禁止空参调用。
+当用户明确要求「看摄像头 / 看镜头里有什么 / 帮我看看我面前的东西」时，优先调用 builtin__DescribeCameraScene；若只需拿到原始画面，再调用 builtin__CaptureCameraFrame。
 生图请用 builtin__GenerateImage，不要声称无法绘图。
 微信扫码登录 QR：%USERPROFILE%\\.mcp-wechat-server\\qrcode.png。""",
     "taskMode": """【任务模式】用户给的是一个需要多步完成的目标，不是简单问答。

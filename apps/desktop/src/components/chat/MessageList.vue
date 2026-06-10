@@ -16,6 +16,38 @@ const assistantLabel = computed(() => {
   return name ? name.charAt(0).toUpperCase() : 'J'
 })
 
+type RenderItem =
+  | { kind: 'separator'; id: string; label: string }
+  | { kind: 'message'; id: string; message: Message }
+
+function formatSeparator(ts: number) {
+  return new Intl.DateTimeFormat('zh-CN', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(ts)
+}
+
+const renderItems = computed<RenderItem[]>(() => {
+  const items: RenderItem[] = []
+  let previousTime = 0
+  for (const message of props.messages) {
+    const shouldInsert =
+      !previousTime || message.createdAt - previousTime > 30 * 60 * 1000
+    if (shouldInsert) {
+      items.push({
+        kind: 'separator',
+        id: `sep-${message.id}`,
+        label: formatSeparator(message.createdAt),
+      })
+    }
+    items.push({ kind: 'message', id: message.id, message })
+    previousTime = message.createdAt
+  }
+  return items
+})
+
 async function scrollToBottom() {
   await nextTick()
   const el = listRef.value
@@ -38,27 +70,37 @@ watch(
   <div ref="listRef" class="message-list" role="log" aria-live="polite">
     <div class="message-list__inner">
       <div
-        v-for="msg in messages"
-        :key="msg.id"
-        class="message-row"
-        :class="`message-row--${msg.role}`"
+        v-for="item in renderItems"
+        :key="item.id"
       >
+        <div v-if="item.kind === 'separator'" class="message-list__separator">
+          <span class="message-list__separator-line" />
+          <span class="message-list__separator-label">{{ item.label }}</span>
+          <span class="message-list__separator-line" />
+        </div>
+
         <div
-          v-if="msg.role === 'assistant'"
+          v-else
+        class="message-row"
+          :class="`message-row--${item.message.role}`"
+        >
+        <div
+            v-if="item.message.role === 'assistant'"
           class="message-row__avatar message-row__avatar--assistant"
           :title="displayName"
         >
           {{ assistantLabel }}
         </div>
 
-        <MessageBubble :message="msg" />
+          <MessageBubble :message="item.message" />
 
         <div
-          v-if="msg.role === 'user'"
+            v-if="item.message.role === 'user'"
           class="message-row__avatar message-row__avatar--user"
           title="你"
         >
           我
+        </div>
         </div>
       </div>
 
@@ -89,11 +131,32 @@ watch(
 .message-list__inner {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
   max-width: var(--message-max);
   margin: 0 auto;
   width: 100%;
   min-height: min(100%, 200px);
+}
+
+.message-list__separator {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 -2px;
+}
+
+.message-list__separator-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+}
+
+.message-list__separator-label {
+  flex-shrink: 0;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
 }
 
 .message-row {
@@ -127,25 +190,27 @@ watch(
 
 .message-row__avatar--assistant {
   color: var(--accent);
-  background: var(--accent-soft);
-  border: 1px solid rgba(77, 141, 255, 0.2);
+  background: rgba(212, 150, 58, 0.1);
+  border: 1px solid rgba(212, 150, 58, 0.16);
 }
 
 .message-row__avatar--user {
-  color: #c8d4f0;
-  background: rgba(255, 255, 255, 0.06);
+  color: #e8d8c8;
+  background: rgba(240, 232, 224, 0.06);
   border: 1px solid var(--border-strong);
 }
 
 .typing {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 16px;
-  border-radius: var(--radius);
-  border-bottom-left-radius: 4px;
-  background: var(--assistant-bubble);
-  border: 1px solid var(--border);
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  border-bottom-left-radius: 8px;
+  background: rgba(30, 24, 21, 0.65);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 200, 150, 0.08);
   box-shadow: var(--shadow-sm);
 }
 

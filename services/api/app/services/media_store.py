@@ -24,6 +24,9 @@ _EXT_TO_MIME = {
     ".gif": "image/gif",
 }
 
+_AUDIO_EXT = ".mp3"
+_AUDIO_MIME = "audio/mpeg"
+
 _ALLOWED_MIMES = frozenset(_EXT_BY_MIME.keys())
 
 
@@ -65,6 +68,21 @@ def save_image(data: bytes, mime_type: str = "image/png") -> str:
     return f"/api/media/{name}"
 
 
+def save_audio(data: bytes, mime_type: str = _AUDIO_MIME) -> str:
+    """保存 TTS 音频，返回 /api/media/xxx.mp3 或 .wav。"""
+    ext = _AUDIO_EXT
+    if data.startswith(b"RIFF"):
+        ext = ".wav"
+        mime_type = "audio/wav"
+    elif mime_type.lower() not in (_AUDIO_MIME, "audio/mp3"):
+        mime_type = _AUDIO_MIME
+    name = f"{uuid.uuid4().hex}{ext}"
+    dest = _MEDIA_DIR / name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(data)
+    return f"/api/media/{name}"
+
+
 def save_image_base64(data_b64: str, mime_type: str = "image/png") -> str:
     raw = data_b64.strip()
     if raw.startswith("data:"):
@@ -76,7 +94,7 @@ def save_image_base64(data_b64: str, mime_type: str = "image/png") -> str:
 
 
 def media_file_path(filename: str) -> Path | None:
-    if not re.fullmatch(r"[a-f0-9]{32}\.(png|jpe?g|webp|gif)", filename, re.I):
+    if not re.fullmatch(r"[a-f0-9]{32}\.(png|jpe?g|webp|gif|mp3)", filename, re.I):
         return None
     path = (_MEDIA_DIR / filename).resolve()
     try:

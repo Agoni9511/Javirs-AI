@@ -17,7 +17,9 @@
 | MCP 工具 | 文件系统、Windows 桌面、微信等（stdio MCP） |
 | 内置工具 | 打开终端、截图、**看图 / 生图**（`DescribeImage` / `GenerateImage`） |
 | 附图上传 | 输入框旁选图，最多 4 张，单张 ≤10MB |
+| 语音朗读 | 多 provider TTS 合成，气泡「朗读」；可选自动朗读 |
 | 长期记忆 | 用户/助手记忆 + 情景操作经验（按需注入） |
+| 性能追踪 | 设置页 waterfall：最近一次 chat / task 各步骤耗时（内存，不持久化） |
 
 主对话模型默认 **DeepSeek**；看图、生图由模型**主动调用**视觉 builtin（可配 Gemini 或阿里云百炼千问），见 [接入视觉模型需求文档](docs/接入视觉模型需求文档.md)。
 
@@ -94,6 +96,7 @@ $env:DASHSCOPE_API_KEY = "sk-..."   # 百炼视觉
 - 前端开发地址：http://localhost:1420  
 - API 健康检查：http://127.0.0.1:8765/health  
 - MCP 状态：http://127.0.0.1:8765/api/mcp  
+- 最近请求 trace（调试）：http://127.0.0.1:8765/api/debug/trace/latest  
 
 > 只保留**一个** Jarvis-API 窗口；端口占用时可运行 `.\scripts\stop-api-port.ps1`。
 
@@ -110,6 +113,7 @@ Windows 上若报找不到 `npx`/`bun`，请写**可执行文件完整路径**�
 | `llm.baseUrl` | Python 连大模型厂商 | `https://api.deepseek.com` |
 | `llm.model` | 主对话模型 | `deepseek-v4-flash` |
 | `vision.*` | 视觉服务（与 llm 分离） | 见 `default-config.json` |
+| `debug.traceEnabled` | 设置页性能 waterfall | `true` |
 
 `config.local.json` 会与 `default-config.json` **合并**，本地可只写需要改的字段。
 
@@ -129,7 +133,7 @@ Jarvis/
 
 | 文档 | 内容 |
 |------|------|
-| [docs/项目开发文档.md](docs/项目开发文档.md) | 架构、API、记忆、里程碑 |
+| [docs/项目开发文档.md](docs/项目开发文档.md) | 架构、API、记忆、性能追踪（§15）、里程碑 |
 | [docs/接入视觉模型需求文档.md](docs/接入视觉模型需求文档.md) | Gemini / 百炼视觉配置 |
 | [resources/配置说明.md](resources/配置说明.md) | 配置字段与环境变量 |
 | [services/api/README.md](services/api/README.md) | API 与 MCP 接口 |
